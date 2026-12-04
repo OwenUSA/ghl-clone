@@ -43,6 +43,9 @@ dependencies = [
     # own browser download is never run there. Also in the `capture` group, unchanged.
     "playwright>=1.49",
     "claude-agent-sdk==0.2.170",
+    # Saving a call recording as an MP3 (2026-12-04, app/recording_download.py): an AI call's
+    # recording is a WAV. A wheel carrying LAME itself, so the image needs no system package.
+    "lameenc>=1.8",
 ]
 
 [project.scripts]

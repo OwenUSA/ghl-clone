@@ -1117,6 +1117,10 @@ AUDITED = {
     # and the same 404: a number-only thread has no assignment to check, so a
     # stranger's call is nobody's job and a restricted technician is refused it.
     "stream_agent_recording": "event with that recording_url on a scope contact, else 404",
+    # Saving either recording as an MP3 (2026-12-04): the player's own `_fetch_visible`,
+    # so the download and the player cannot disagree about who may hear a call.
+    "download_recording": "the player's _fetch_visible: scope contact, else 404",
+    "download_agent_recording": "the player's _fetch_visible: scope contact, else 404",
     # Pictures on a text (2026-09-16). The bytes follow the THREAD's rule, asked through
     # the same scope; an upload is a draft of the operator's own with no customer in it.
     "get_attachment": "message_media.visible -> 404 (the thread's own rule)",

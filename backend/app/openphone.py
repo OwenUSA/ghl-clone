@@ -53,7 +53,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import assigned_access, auth, crmlink
+from . import assigned_access, auth, crmlink, recording_download
 from .byte_range import ranged_response
 from .db import get_db
 from .models import Conversation, ConversationEvent
@@ -109,6 +109,30 @@ def stream_recording(call_id: str,
         call, and not worth a retry.
       * **502** — owen-main or OpenPhone could not be reached. Might work later.
     """
+    audio, content_type = _fetch_visible(call_id, principal, db)
+    # `private` because this is one customer's call audio: it must not sit in a
+    # shared cache. The short max-age lets the player scrub without re-fetching
+    # the whole file back through three hops.
+    return audio_response(audio, content_type, range_header,
+                          default_type="audio/mpeg")
+
+
+@router.get("/recordings/{call_id}/mp3")
+def download_recording(call_id: str,
+                       principal: auth.Principal = auth.ANY_USER,
+                       db: Session = Depends(get_db)) -> Response:
+    """Save one mirrored Quo call as an MP3 (2026-12-04). Quo's audio already is one, so
+    it is passed through; the reader, refusals and failures are the player's exactly."""
+    audio, content_type = _fetch_visible(call_id, principal, db)
+    return recording_download.download_response(
+        recording_download.as_mp3(audio, content_type),
+        recording_download.filename(db, "%s/%s" % (RECORDINGS_PATH, call_id)))
+
+
+def _fetch_visible(call_id: str, principal: auth.Principal,
+                   db: Session) -> tuple[bytes, str]:
+    """The recording's bytes for a reader who may hear it, or the HTTPException the
+    player shows. Shared by the player and the MP3 download so they cannot disagree."""
     if assigned_access.restricted(principal):
         # "Only assigned data" (2026-09-15): only a recording on a thread the reader can
         # open — a contact on one of their jobs. Checked before anything is fetched,
@@ -125,12 +149,7 @@ def stream_recording(call_id: str,
 
     result = crmlink.fetch_openphone_recording(call_id)
     if isinstance(result, tuple):
-        audio, content_type = result
-        # `private` because this is one customer's call audio: it must not sit in a
-        # shared cache. The short max-age lets the player scrub without re-fetching
-        # the whole file back through three hops.
-        return audio_response(audio, content_type, range_header,
-                              default_type="audio/mpeg")
+        return result
 
     # A LinkResult: owen-main answered, or could not be reached.
     if result.status == 404:
