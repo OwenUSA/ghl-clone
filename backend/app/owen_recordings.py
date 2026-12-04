@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import assigned_access, auth, crmlink
+from . import assigned_access, auth, crmlink, recording_download
 from .byte_range import ranged_response
 from .db import get_db
 from .models import Conversation, ConversationEvent, NumberThreadEvent
@@ -50,6 +50,26 @@ def stream_agent_recording(call_id: str,
         worth trying again in a minute.
       * **502** — owen-main could not be reached, or could not read the file.
     """
+    audio, content_type = _fetch_visible(call_id, principal, db)
+    return ranged_response(audio, content_type, range_header, default_type="audio/wav")
+
+
+@router.get("/recordings/{call_id}/mp3")
+def download_agent_recording(call_id: str,
+                             principal: auth.Principal = auth.ANY_USER,
+                             db: Session = Depends(get_db)) -> Response:
+    """Save a call an AI agent answered as an MP3 (2026-12-04). owen-main's recording is a
+    WAV, encoded here; the reader, refusals and failures are the player's exactly."""
+    audio, content_type = _fetch_visible(call_id, principal, db)
+    return recording_download.download_response(
+        recording_download.as_mp3(audio, content_type),
+        recording_download.filename(db, "%s/%s" % (RECORDINGS_PATH, call_id)))
+
+
+def _fetch_visible(call_id: str, principal: auth.Principal,
+                   db: Session) -> tuple[bytes, str]:
+    """The recording's bytes for a reader who may hear it, or the HTTPException the
+    player shows. Shared by the player and the MP3 download so they cannot disagree."""
     if assigned_access.restricted(principal):
         # "Only assigned data" (2026-09-15). Same rule as the Quo player: audio only for a
         # thread this reader could open. Answered as the "no recording" 404 rather than a
@@ -70,9 +90,7 @@ def stream_agent_recording(call_id: str,
 
     result = crmlink.fetch_owen_recording(call_id)
     if isinstance(result, tuple):
-        audio, content_type = result
-        return ranged_response(audio, content_type, range_header,
-                               default_type="audio/wav")
+        return result
 
     if result.status == 404:
         raise HTTPException(404, "there is no recording for that call")

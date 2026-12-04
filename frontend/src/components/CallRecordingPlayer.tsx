@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { IconPause, IconPlay } from './Icon'
+import { IconDownload, IconPause, IconPlay } from './Icon'
 import {
   UNAVAILABLE, createCallPlayer, formatClock, speedLabel,
   type CallPlayer, type PlayerState,
@@ -7,7 +7,8 @@ import {
 
 /**
  * One call's recording, GoHighLevel's compact row: a blue round play button, a seek
- * bar, "elapsed / total" and a speed toggle. The behaviour lives in lib/callPlayer.ts
+ * bar, "elapsed / total", a speed toggle and (2026-12-04) a download-as-MP3 button. The
+ * behaviour lives in lib/callPlayer.ts
  * (executed under node by test_call_player.py); this only draws it.
  *
  * Exactly ONE audio element, with no `src` and `preload="none"` until play is
@@ -90,6 +91,18 @@ export function CallRecordingPlayer({ src, knownDuration }: {
       >
         {speedLabel(state.rate)}
       </button>
+      {/* Save the call as an MP3 (2026-12-04): `<src>/mp3` on the same server, so the
+          session cookie goes with it; the server names the file after the call's time. */}
+      <a
+        href={`${src}/mp3`}
+        download
+        title="Download recording (MP3)"
+        aria-label="Download recording as MP3"
+        className="flex shrink-0 items-center justify-center"
+        style={{ width: 22, height: 22, borderRadius: 4 }}
+      >
+        <IconDownload size={16} color={TEXT} />
+      </a>
     </div>
   )
 }

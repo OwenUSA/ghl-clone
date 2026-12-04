@@ -8517,3 +8517,25 @@ for more, which made the jobs look like they had 10.)
 **To check on the first real job:** its tasks in Zuper (`GET /service_tasks?filter.module=JOB&
 filter.module_uid=<job>&count=100`) — 21, `created_by` Owen (the API key's user), at the job's own
 minute — and the worker log line. Tests: `tests/test_ahs_email_creates_job.py` (8 new).
+
+## AMENDMENT (2026-12-04): download a call recording as an MP3
+
+The owner asked for a button to save a call's recording as an MP3. Every call player in a thread
+(`components/CallRecordingPlayer.tsx`) now ends with a download icon, a plain link to
+`<recording_url>/mp3` on the same server, so the session cookie goes with it.
+
+- **Two routes, beside the two players:** `GET /api/openphone/recordings/{id}/mp3` (Quo) and
+  `GET /api/owen/recordings/{id}/mp3` (a call an AI agent answered). Each calls its player's own
+  access check, now `_fetch_visible` in that module and shared with the player, so the two cannot
+  disagree: a restricted technician gets the player's 404 before anything is fetched, and 503 / 404
+  / 409 / 502 pass through unchanged.
+- **Measured on production first:** Quo hands back MP3 already (`audio/mpeg`, MPEG layer III
+  frames), so it is passed through byte for byte. owen-main's recording of an AI call is a WAV,
+  16-bit PCM, 8 kHz mono (31 of 31 since 2026-11-28), so it is encoded with LAME through `lameenc`
+  (a wheel carrying the encoder itself, so the image needs no system package) at 32 kbps, about a
+  quarter of the WAV's size. Anything else is refused with a 502 sentence rather than saved under
+  an `.mp3` name it is not.
+- **Named after the call's time, never the customer:** `call-2026-12-04-1012.mp3`, or `ai-call-...`
+  when an AI agent answered, in the account's timezone. `private, no-store`; nothing is kept.
+
+Code: `app/recording_download.py`. Tests: `tests/test_recording_download.py`.
