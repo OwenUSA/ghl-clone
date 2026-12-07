@@ -8539,3 +8539,42 @@ The owner asked for a button to save a call's recording as an MP3. Every call pl
   when an AI agent answered, in the account's timezone. `private, no-store`; nothing is kept.
 
 Code: `app/recording_download.py`. Tests: `tests/test_recording_download.py`.
+
+## AMENDMENT (2026-12-07): speed to lead verified against the sources; two fixes (amends 2026-10-15)
+
+**Verified read only on production (ce38748), lead by lead, for the 66 leads on the page and 85
+Simple Flow jobs measured the same way.** Checked against the live sources, not the CRM's copy:
+an independent business-minute clock (identical on all 151); each job's created time and its
+customer's phones (identical to live Zuper); Zuper Connect's whole call history back to 09-19
+(2,219 calls, none missing from `dispatch_calls`, none different); every Zuper Connect
+conversation on a lead's number (a person's Connect text came before the first contact on 3
+leads, and changed no result — the documented blind spot is small); Quo's own API for every
+lead's number. Two things were wrong.
+
+**1. A Quo call mirrored while still running read as a MISSED call.** owen-main can push a Quo
+call 1-4 minutes after it is answered, while it is still going: the CRM row says "completed",
+0 s. The recording, transcript and summary that follow carry the real length, but `_enrich`
+filled only blanks and 0 is not blank. `comms._from_event` calls a call answered only when it
+is completed AND longer than 0 s, so these conversations (answered by a person, 170-815 s on Quo)
+were missed calls in speed to lead, the missed-call table, and everywhere `comms` is read.
+240 Quo calls since 09-23 (126 inbound, 114 outbound). **Fix:** `_enrich` treats a CALL's 0 s as
+a blank when a later delivery carries a positive length; a real length is never replaced or
+shortened (`test_call_player.py`). The calls already stored are repaired once, from Quo's own
+record, by an operator script (dry run first; only `duration_seconds`, only rows that say 0).
+Measured in memory before the fix, counting them as conversations: page AHS on time 47% -> 53%,
+Retail 32% -> 46%, Simple Flow 22% -> 29%; missed calls in 30 days 147 -> 107.
+
+**2. AHS Simple Flow was not a lead board.** Every new AHS job has landed there since 11-06, so
+the page showed 0 AHS leads for 30 days and the November moves took the September-October AHS
+leads out of the history too. **Now** `AHS_LEAD_BOARDS` = AHS - Inspection + AHS Simple Flow
+(target 120, booked = "Inspection Booked"). A job that came in on Simple Flow is a lead only
+with an AHS Job ID (Zuper field): all 74 AHS-email jobs since 11-06 have one, none of the 11 the
+team made there by hand does (repairs, callbacks, special projects — owner's choice 2026-12-07).
+A job that came in on AHS - Inspection and was moved stays the AHS - Inspection lead it was.
+
+**3. Zuper Connect's FORWARDED** (no answer in time, sent on to the AI agent's number) read "Not
+recorded" and was counted twice in "All lines" — the agent's call is on the CRM line. Now
+"Forwarded to the AI agent's line", left out of the total.
+
+Also found, not changed: 3 leads' first contact is a Zuper call CANCELED before it connected
+(all already late); calls from personal cell phones stay invisible.

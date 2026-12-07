@@ -1826,6 +1826,12 @@ def _duplicate_event(db: Session, key: str):
 # are filled — nothing already recorded is ever overwritten by a repeat delivery.
 ENRICHABLE_FIELDS = ("recording_url", "transcript", "call_status", "duration_seconds",
                      "source_number", "ai_call")
+# _CALL_STILL_RUNNING (2026-12-07): a call's 0 s counts as a blank when a later delivery knows
+# its real length. owen-main can mirror a Quo call a minute after it is answered, while it is
+# still going, so it arrives "completed" with 0 s; the recording / transcript / summary that
+# follow carry the real length. Kept as 0, a 10-minute conversation read as a MISSED call
+# everywhere calls are read (comms.py: answered = completed and longer than 0 s) — 240 Quo
+# calls since 2026-09-23. A length is never shortened, and a non-zero one is never replaced.
 
 
 def _merge_ai_call(seen, new: dict | None) -> bool:
@@ -1862,7 +1868,11 @@ def _enrich(seen, body: EventIngest) -> list[str]:
             if _merge_ai_call(seen, new):
                 filled.append(name)
             continue
-        if new in (None, "") or getattr(seen, name) not in (None, ""):
+        old = getattr(seen, name)
+        if name == "duration_seconds" and old == 0 and seen.type is EventType.CALL and \
+                isinstance(new, int) and new > 0:
+            old = None   # see _CALL_STILL_RUNNING
+        if new in (None, "") or old not in (None, ""):
             continue
         if name == "call_status" and seen.type is not EventType.CALL:
             continue

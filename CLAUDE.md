@@ -860,7 +860,8 @@ in `DECISIONS.md`.
 
 `backend/app/dispatch/speed.py` (docstring first), `GET /api/dispatch/speed-to-lead`, the Reporting
 tab (`components/SpeedToLeadReport.tsx`, Dispatch audience only) and two sheets in the nightly KPI
-Excel. A lead is a Zuper job on AHS - Inspection / Retail / a regional board (never Repair &
+Excel. A lead is a Zuper job on AHS - Inspection / AHS Simple Flow (only with an AHS Job ID —
+hand-made repairs there have none; 2026-12-07) / Retail / a regional board (never Repair &
 Review, never "TEST…"). The clock starts at the job's creation — or the customer's own call / text
 in the 3 days before — and stops at the first call, text or answered call by a PERSON (an AI
 agent's answer never counts: `comms.by_ai`). **Business minutes** (the Dispatch clock), the
@@ -868,7 +869,9 @@ owner's targets (`dispatch/config.SLA_MINUTES`: AHS 120, Retail 60, missed call 
 Dispatch copy, asks Zuper for nothing, writes nothing. Blind spots (Zuper Connect texts, personal
 cells, Connect calls before 2026-09-23) are printed under the report. What Zuper itself can show —
 only a queue and a breach count, each a write the owner must approve — is
-`docs/ZUPER-SPEED-TO-LEAD.md`. `uv run python -m tests.browser_speed_to_lead` (from `backend/`)
+`docs/ZUPER-SPEED-TO-LEAD.md`. A Quo call mirrored while still running arrives "completed", 0 s;
+its later recording / transcript now fill the real length (`main._enrich`) — kept as 0 it read
+as a MISSED call everywhere (2026-12-07). `uv run python -m tests.browser_speed_to_lead` (from `backend/`)
 drives the tab in headless Chromium. See DECISIONS.md.
 
 ## The auto-reply to unanswered Zuper texts (2026-10-19, OFF by default)
