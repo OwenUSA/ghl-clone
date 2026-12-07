@@ -2202,7 +2202,7 @@ export type SpeedLead = {
 export type SpeedRow = SpeedSummary & { name: string }
 
 export type IncomingOutcome =
-  'answered' | 'missed' | 'voicemail' | 'ai_answered' | 'ai_transferred' | 'unknown'
+  'answered' | 'missed' | 'voicemail' | 'ai_answered' | 'ai_transferred' | 'forwarded' | 'unknown'
 
 /** One phone line's incoming calls by how they ended: a count and a % of each. */
 export type IncomingRow = { name: string; total: number } &

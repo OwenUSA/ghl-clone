@@ -1,8 +1,11 @@
 """Speed to lead (2026-10-15): how fast a person on the team answers a new lead.
 
-A LEAD is a Zuper job on a board a customer first lands on — AHS - Inspection, Retail and the
-six regional copies of Retail — never AHS - Repair & Review (a job there was moved or made from
-an inspection), never a job titled "TEST…". Everything is read from what the Dispatch reader
+A LEAD is a Zuper job on a board a customer first lands on — AHS - Inspection, AHS Simple Flow,
+Retail and the six regional copies of Retail — never AHS - Repair & Review (a job there was moved
+or made from an inspection), never a job titled "TEST…". Since 2026-11-06 every new AHS job lands
+on AHS Simple Flow, and a job there is a lead only when it carries an AHS Job ID (2026-12-07): the
+team also makes repairs, callbacks and special projects on that board by hand, and those have
+none. Everything is read from what the Dispatch reader
 already keeps: the job (`dispatch_jobs`), its column moves (`zuper_status_history`) and every
 call and text on its customer's numbers from Quo, the CRM's line and Zuper Connect
 (`comms.load`). Nothing here asks Zuper for anything or writes anywhere.
@@ -17,7 +20,8 @@ The clock:
   * Counts BUSINESS minutes (Mon-Sat 8 AM - 6 PM New York, the Dispatch clock), so a work order
     that arrives at 9 PM is not "late" overnight. Clock minutes are given beside them.
 
-The target is the owner's (dispatch/config.SLA_MINUTES): 2 business hours on AHS, 1 on Retail.
+The target is the owner's (dispatch/config.SLA_MINUTES): 2 business hours on AHS (either board),
+1 on Retail.
 A lead with no response yet is WAITING until its target passes, then NOT CONTACTED (late).
 
 Missed calls are the other half — a Retail customer usually rings before any job exists: every
@@ -30,6 +34,7 @@ first Dispatch read (2026-09-23 on production).
 """
 from __future__ import annotations
 
+import re
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass
@@ -50,11 +55,18 @@ from ..models import (
 from . import comms as cm
 from . import config as c
 
-LEAD_BOARDS = (c.INSPECTION_BOARD, c.RETAIL_BOARD, *c.OTHER_PIPELINES)
+# The AHS boards a lead lands on: AHS - Inspection until 2026-11-06, AHS Simple Flow since.
+AHS_LEAD_BOARDS = (c.INSPECTION_BOARD, c.SIMPLE_FLOW_BOARD)
+LEAD_BOARDS = (*AHS_LEAD_BOARDS, c.RETAIL_BOARD, *c.OTHER_PIPELINES)
 LOOKBACK = timedelta(days=3)       # "the customer reached out first" — how far back
 # The column that means "a visit is on the calendar" — the lead is BOOKED.
-BOOKED_COLUMNS = {c.INSPECTION_BOARD: ("Scheduled",), c.RETAIL_BOARD: ("Inspection / Estimate",
-                                                                       "Scheduled")}
+BOOKED_COLUMNS = {c.INSPECTION_BOARD: ("Scheduled",),
+                  c.SIMPLE_FLOW_BOARD: ("Inspection Booked",),
+                  c.RETAIL_BOARD: ("Inspection / Estimate", "Scheduled")}
+# A Simple Flow job is a lead only with AHS's dispatch number in this Zuper field: every job an
+# AHS email made has one; the repairs and callbacks the team makes there by hand do not.
+AHS_JOB_ID_FIELD = "AHS Job ID"
+DISPATCH_NUMBER = re.compile(r"\d{6,}")
 # Column moves before this are the 2026-09-17 load and bulk moves, not timing data (kpi_report).
 TIMING_FROM = datetime(2026, 9, 26, tzinfo=c.TZ)
 # Jobs created before this are not leads: Zuper dates every job the 2026-09-17 load made (109)
@@ -71,7 +83,7 @@ RESULT_LABEL = {ON_TIME: "On time", LATE: "Late", NOT_CONTACTED: "Not contacted"
 
 
 def group_of(board: str | None) -> str:
-    return "AHS" if board == c.INSPECTION_BOARD else "Retail"
+    return "AHS" if board in AHS_LEAD_BOARDS else "Retail"
 
 
 def target_minutes(board: str | None) -> int:
@@ -379,8 +391,8 @@ def column_times(moves: dict[str, list[tuple[datetime, str | None, str | None]]]
             "longest_now_minutes": max(open_) if open_ else None,
             "total_minutes": sum(done) + sum(open_)})
     out = []
-    for board in sorted(boards, key=lambda b: (b not in (c.INSPECTION_BOARD, c.REPAIR_BOARD,
-                                                         c.RETAIL_BOARD), b)):
+    for board in sorted(boards, key=lambda b: (b not in (c.SIMPLE_FLOW_BOARD, c.INSPECTION_BOARD,
+                                                         c.REPAIR_BOARD, c.RETAIL_BOARD), b)):
         cols = boards[board]
         total = sum(x["total_minutes"] for x in cols) or 1
         for x in cols:
@@ -441,7 +453,16 @@ def came_in_on(first_board: str | None, board_now: str | None) -> str | None:
     return OLD_BOARD_NAMES.get(board_now or "", board_now)
 
 
+def has_ahs_job_id(fields: dict | None) -> bool:
+    """Does the job carry AHS's dispatch number (Zuper's "AHS Job ID" field)?"""
+    value = fields.get(AHS_JOB_ID_FIELD) if isinstance(fields, dict) else None
+    return bool(DISPATCH_NUMBER.search(str(value or "")))
+
+
 def lead_jobs(db: Session, hidden: set[str] = frozenset()) -> list[Job]:
+    """Every lead. A job that came in on AHS Simple Flow counts only with an AHS Job ID; one
+    that came in on AHS - Inspection and was moved to Simple Flow in November counts as the
+    AHS - Inspection lead it was."""
     first_board: dict[str, str | None] = {}
     for uid, board in db.execute(select(ZuperStatusHistory.job_uid,
                                         ZuperStatusHistory.category_name)
@@ -455,6 +476,8 @@ def lead_jobs(db: Session, hidden: set[str] = frozenset()) -> list[Job]:
                 not j.zuper_created_at or c.aware(j.zuper_created_at) < LEADS_FROM or \
                 (j.title or "").strip().upper().startswith(TEST_PREFIX):
             continue
+        if board == c.SIMPLE_FLOW_BOARD and not has_ahs_job_id(j.fields):
+            continue
         out.append(Job(job_uid=j.job_uid, job_number=j.job_number, board=board,
                        customer_name=j.customer_name, status=j.status,
                        created_at=c.aware(j.zuper_created_at), phones=list(j.phones or [])))
@@ -463,9 +486,9 @@ def lead_jobs(db: Session, hidden: set[str] = frozenset()) -> list[Job]:
 
 def _column_moves(db: Session, hidden: set[str], group: str | None) -> dict[str, list]:
     """Every column move of every job on a pipeline the reader may see (repair board too)."""
-    boards = (c.INSPECTION_BOARD, c.REPAIR_BOARD, c.RETAIL_BOARD, *c.OTHER_PIPELINES)
+    boards = (*AHS_LEAD_BOARDS, c.REPAIR_BOARD, c.RETAIL_BOARD, *c.OTHER_PIPELINES)
     if group == "AHS":
-        boards = (c.INSPECTION_BOARD, c.REPAIR_BOARD)
+        boards = (*AHS_LEAD_BOARDS, c.REPAIR_BOARD)
     elif group == "Retail":
         boards = (c.RETAIL_BOARD, *c.OTHER_PIPELINES)
     uids = {j.job_uid: j.board for j in db.scalars(select(DispatchJob).where(
@@ -485,10 +508,15 @@ def _column_moves(db: Session, hidden: set[str], group: str | None) -> dict[str,
 # ---------------------------------------------------------------------------- incoming calls
 
 # How an incoming call ended, in the order a person reads them.
-OUTCOMES = ("answered", "missed", "voicemail", "ai_answered", "ai_transferred", "unknown")
+OUTCOMES = ("answered", "missed", "voicemail", "ai_answered", "ai_transferred", "forwarded",
+            "unknown")
 OUTCOME_LABEL = {"answered": "Answered by a person", "missed": "Missed",
                  "voicemail": "Went to voicemail", "ai_answered": "Answered by an AI agent",
-                 "ai_transferred": "AI agent transferred to a person", "unknown": "Not recorded"}
+                 "ai_transferred": "AI agent transferred to a person",
+                 "forwarded": "Forwarded to the AI agent's line", "unknown": "Not recorded"}
+# A forwarded call goes on to the AI agent's line and is counted again there (CRM line), so the
+# total over every line leaves this leg out.
+NOT_IN_TOTAL = {"forwarded"}
 LINES = ("Quo", "Zuper Connect", "CRM line")
 
 
@@ -508,20 +536,26 @@ def crm_call_outcome(call_status: str | None, ai_call: dict | None, ai_agent_id=
 
 def zuper_call_outcome(status: str | None) -> str:
     """A Zuper Connect call. MISSED carries Zuper's reason (the caller hung up while it rang,
-    or within seconds); Zuper Connect has no forwarded or transferred status."""
+    or within seconds). FORWARDED: nobody picked up in time and the line sent the call on to the
+    AI agent's number (the main line rings the office first, then the agent - 2026-12-02); it
+    shows again on the CRM line, as the agent's call. It used to read "Not recorded"."""
     status = (status or "").upper()
     if status == "COMPLETED":
         return "answered"
+    if status == "FORWARDED":
+        return "forwarded"
     if status in cm.NOT_ANSWERED - {"VOICEMAIL"}:
         return "missed"
     return "voicemail" if status == "VOICEMAIL" else "unknown"
 
 
 def tally_incoming(calls: list[tuple[str, str]]) -> list[dict]:
-    """[(line, outcome)] -> a row per line and a total: count and % of each outcome."""
+    """[(line, outcome)] -> a row per line and a total: count and % of each outcome. The total
+    leaves out a forwarded leg: that call is counted on the line it was forwarded to."""
     rows = []
     for line in (*LINES, "All lines"):
-        mine = [o for ln, o in calls if line == "All lines" or ln == line]
+        mine = [o for ln, o in calls if ln == line or (line == "All lines" and
+                                                       o not in NOT_IN_TOTAL)]
         if not mine and line != "All lines":
             continue
         row = {"name": line, "total": len(mine)}
@@ -577,6 +611,8 @@ def report(db: Session, since: datetime, until: datetime, now: datetime,
         "notes": [
             ("Leads count from 2026-09-23: jobs Zuper dates earlier are the 2026-09-17 load "
              "and the 2026-09-22 Workiz batch, not leads."),
+            ("An AHS Simple Flow job is a lead only when it has an AHS Job ID: the repairs, "
+             "callbacks and special projects made there by hand have none."),
             ("Texts sent from inside Zuper Connect are not read, so a lead answered only by a "
              "Zuper text shows as not contacted."),
             "Calls from personal cell phones are invisible.",

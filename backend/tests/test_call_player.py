@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import textwrap
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -392,6 +393,54 @@ def test_a_repeat_delivery_fills_a_blank_recording_url_and_nothing_else(
     # A third delivery changes nothing.
     third = client.post("/api/events", json=_as_repaired(number, call_id), headers=as_feed)
     assert third.json()["enriched"] == [] and _row(model, "openphone:call:" + call_id) == after
+
+
+@pytest.mark.parametrize("number,model,call_id", [
+    ("+19415550101", ConversationEvent, "AC_running"),
+    ("+19415559999", NumberThreadEvent, "AC_running_stranger"),
+])
+def test_a_call_filed_while_still_running_gets_its_real_length_later(feed, number, model, call_id):
+    """2026-12-07: owen-main can mirror a Quo call a minute after it is answered, still going:
+    "completed", 0 s. The recording / transcript that follow carry the real length. Kept as 0,
+    a 9-minute conversation read as a MISSED call in speed to lead and everywhere calls are
+    read. The 0 is filled; a real length is never replaced or shortened afterwards."""
+    from app.dispatch import comms
+
+    client, as_feed, _ = feed
+    first = {**_as_first_sent(number, call_id), "duration_seconds": 0, "transcript": None}
+    assert client.post("/api/events", json=first, headers=as_feed).status_code == 201
+    assert _row(model, "openphone:call:" + call_id)["duration_seconds"] == 0
+    counts = _counts()
+
+    later = {**_as_repaired(number, call_id), "duration_seconds": 527}
+    again = client.post("/api/events", json=later, headers=as_feed)
+    assert again.status_code == 201, again.text
+    assert "duration_seconds" in again.json()["enriched"]
+    row = _row(model, "openphone:call:" + call_id)
+    assert (row["duration_seconds"], row["call_status"]) == (527, "completed")
+    assert _counts() == counts, "the length was filled in place, not as a second row"
+
+    # Every reader of calls now sees a conversation, not a missed call.
+    db = SessionLocal()
+    try:
+        seen = [x for xs in comms.load(db, datetime(2026, 9, 1, tzinfo=UTC)).values() for x in xs]
+    finally:
+        db.close()
+    assert [(x.answered, x.talked, x.missed) for x in seen] == [(True, True, False)]
+
+    # A later delivery never changes a length that is already real.
+    third = client.post("/api/events", json={**later, "duration_seconds": 12}, headers=as_feed)
+    assert "duration_seconds" not in third.json()["enriched"]
+    assert _row(model, "openphone:call:" + call_id)["duration_seconds"] == 527
+
+
+def test_a_real_length_is_never_replaced_by_a_repeat_delivery(feed):
+    client, as_feed, _ = feed
+    client.post("/api/events", json=_as_first_sent("+19415550101", "AC_real"), headers=as_feed)
+    again = client.post("/api/events", json={**_as_repaired("+19415550101", "AC_real"),
+                                             "duration_seconds": 900}, headers=as_feed)
+    assert "duration_seconds" not in again.json()["enriched"]
+    assert _row(ConversationEvent, "openphone:call:AC_real")["duration_seconds"] == 184
 
 
 # ---------------- server: the recording route can be seeked ----------------

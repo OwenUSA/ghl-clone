@@ -151,7 +151,7 @@ function Headline({ s, targets, group }: {
         color={s.not_contacted ? RED : INK}
         sub={`${s.late} late · ${s.waiting} still within target${s.no_phone ? ` · ${s.no_phone} with no phone` : ''}`} />
       <Tile label="Time to booked" value={minutes(s.booked_median)}
-        sub={`typical, lead to Scheduled · average ${minutes(s.booked_avg)} · ${pct(s.booked_pct)} booked`} />
+        sub={`typical, lead to a booked visit · average ${minutes(s.booked_avg)} · ${pct(s.booked_pct)} booked`} />
       <Tile label="Leads" value={String(s.leads)}
         sub={`${s.customer_first} reached out to us first · Zuper column moved a typical ${minutes(s.zuper_move_median)} after arriving`} />
     </div>
@@ -328,16 +328,16 @@ function ColumnTable({ board, jobs, columns }: {
 
 const OUTCOME_COLOR: Record<IncomingOutcome, string> = {
   answered: GREEN, missed: RED, voicemail: AMBER, ai_answered: 'rgb(140,141,222)',
-  ai_transferred: 'rgb(83,155,245)', unknown: GREY,
+  ai_transferred: 'rgb(83,155,245)', forwarded: 'rgb(140,141,222)', unknown: GREY,
 }
 const OUTCOME_ORDER: IncomingOutcome[] = [
-  'answered', 'missed', 'voicemail', 'ai_answered', 'ai_transferred', 'unknown']
+  'answered', 'missed', 'voicemail', 'ai_answered', 'ai_transferred', 'forwarded', 'unknown']
 
 function IncomingCalls({ incoming }: { incoming: SpeedReport['incoming'] }) {
   const rows = incoming.rows
   return (
     <Box title="Incoming calls by line"
-      note="Every incoming call in this range on Quo, Zuper Connect and the CRM line — customers, new leads and spam alike — and how it ended. Nothing is forwarded to another number on any line: Quo's forwarding is never used and Zuper Connect has no such status. 'Redirected' here means sent to voicemail, answered by an AI agent, or transferred by the AI agent to a person.">
+      note="Every incoming call in this range on Quo, Zuper Connect and the CRM line — customers, new leads and spam alike — and how it ended. When nobody picks up on Zuper Connect in time, it forwards the call to the AI agent's line: that call is counted again on the CRM line, so 'All lines' leaves the forwarded leg out. Quo's forwarding is never used.">
       {rows.length === 0 || rows[rows.length - 1].total === 0
         ? <div style={{ fontSize: 14, color: GREY }}>No incoming calls in this range.</div> : (
           <table className="w-full" aria-label="Incoming calls by line">

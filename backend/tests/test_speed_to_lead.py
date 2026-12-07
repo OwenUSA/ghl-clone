@@ -114,6 +114,8 @@ def test_an_ai_agent_answering_or_texting_is_not_a_response():
     (c.INSPECTION_BOARD, None, 119, "waiting"),
     (c.RETAIL_BOARD, 61, 300, "late"),
     ("Sarasota Repairs", 59, 300, "on_time"),           # a regional board is Retail
+    (c.SIMPLE_FLOW_BOARD, 119, 300, "on_time"),         # AHS since 2026-11-06: 2 hours
+    (c.SIMPLE_FLOW_BOARD, 121, 300, "late"),
 ])
 def test_targets_are_the_owners(board, answer_after, now_after, result):
     comms = [text(WED_9AM + timedelta(minutes=answer_after), out=True)] if answer_after else []
@@ -383,6 +385,43 @@ def test_a_lead_counts_on_the_board_it_came_in_on_not_where_it_is_now(db):
     assert "moved" not in {j.job_uid for j in speed.lead_jobs(db, {c.INSPECTION_BOARD})}
 
 
+def test_simple_flow_jobs_with_an_ahs_job_id_are_ahs_leads(db):
+    """2026-12-07: every new AHS job has landed on AHS Simple Flow since 2026-11-06, and the
+    report counted none of them (0 AHS leads in 30 days on production). A job there is a lead
+    when it has AHS's dispatch number; the repairs and callbacks the team makes there by hand
+    have none. An inspection moved there from AHS - Inspection in November stays the
+    AHS - Inspection lead it was, with or without the number."""
+    from app.models import ZuperStatusHistory
+    t = ny(2026, 11, 20, 9)
+    for uid, first, fields in (
+            ("from-email", c.SIMPLE_FLOW_BOARD, {"AHS Job ID": "99913749", "Job Type": "Leak"}),
+            ("by-hand-repair", c.SIMPLE_FLOW_BOARD, {"AHS Job ID": "", "Job Type": "Repair"}),
+            ("no-fields", c.SIMPLE_FLOW_BOARD, None),
+            ("migrated", c.INSPECTION_BOARD, None)):
+        db.add(DispatchJob(job_uid=uid, job_number=uid, board=c.SIMPLE_FLOW_BOARD, title="roof",
+                           status="New Dispatch", phones=["9415550100"], fields=fields,
+                           zuper_created_at=t))
+        db.add(ZuperStatusHistory(history_uid="h-" + uid, job_uid=uid, category_name=first,
+                                  status_name="First", changed_at=t))
+    db.commit()
+    got = {j.job_uid: j.board for j in speed.lead_jobs(db)}
+    assert got == {"from-email": c.SIMPLE_FLOW_BOARD, "migrated": c.INSPECTION_BOARD}
+    assert speed.group_of(c.SIMPLE_FLOW_BOARD) == "AHS"
+    # Hidden from the reader: left out like any other board.
+    assert "from-email" not in {j.job_uid for j in speed.lead_jobs(db, {c.SIMPLE_FLOW_BOARD})}
+
+
+def test_a_simple_flow_lead_is_booked_when_it_moves_to_inspection_booked():
+    moves = [(WED_9AM, "New Dispatch", None),
+             (WED_9AM + timedelta(minutes=40), "Waiting on Customer", "Marian"),
+             (WED_9AM + timedelta(minutes=70), "Inspection Booked", "Marian")]
+    r = speed.measure(lead(WED_9AM, board=c.SIMPLE_FLOW_BOARD),
+                      [call(WED_9AM + timedelta(minutes=30), out=True, talked=True)], moves,
+                      now=WED_9AM + timedelta(hours=3))
+    assert (r["group"], r["target_minutes"], r["result"]) == ("AHS", 120, "on_time")
+    assert r["booked_minutes"] == 70
+
+
 # ---- incoming calls by line: missed, voicemail, AI, transferred (2026-10-16) ----------------
 
 def test_how_an_incoming_call_ended_on_each_line():
@@ -394,9 +433,24 @@ def test_how_an_incoming_call_ended_on_each_line():
     assert speed.crm_call_outcome(None, None) == "unknown"
     assert speed.crm_call_outcome("completed", {"outcome": "transfer"}) == "ai_transferred"
     assert speed.crm_call_outcome("completed", {"outcome": "end_call"}) == "ai_answered"
-    # Zuper Connect: MISSED (hung up while ringing), VOICEMAIL; nothing is forwarded.
-    assert [speed.zuper_call_outcome(x) for x in ("COMPLETED", "MISSED", "VOICEMAIL", "RINGING")] \
-        == ["answered", "missed", "voicemail", "unknown"]
+    # Zuper Connect: MISSED (hung up while ringing), VOICEMAIL, FORWARDED to the AI agent's line.
+    assert [speed.zuper_call_outcome(x) for x in ("COMPLETED", "MISSED", "VOICEMAIL", "FORWARDED",
+                                                  "RINGING")] \
+        == ["answered", "missed", "voicemail", "forwarded", "unknown"]
+
+
+def test_a_forwarded_call_is_shown_on_its_line_but_counted_once_in_the_total():
+    """2026-12-07: Zuper Connect forwards a call nobody picked up to the AI agent's number, and
+    the agent's call is on the CRM line. 51 such calls read "Not recorded" and were counted
+    twice in "All lines"."""
+    rows = {r["name"]: r for r in speed.tally_incoming(
+        [("Zuper Connect", "forwarded"), ("CRM line", "ai_answered"),
+         ("Zuper Connect", "answered")])}
+    z = rows["Zuper Connect"]
+    assert (z["total"], z["forwarded"], z["forwarded_pct"], z["unknown"]) == (2, 1, 50, 0)
+    total = rows["All lines"]
+    assert (total["total"], total["forwarded"], total["ai_answered"]) == (2, 0, 1)
+    assert speed.OUTCOME_LABEL["forwarded"] == "Forwarded to the AI agent's line"
 
 
 def test_incoming_calls_are_counted_and_shared_per_line_and_in_total():
