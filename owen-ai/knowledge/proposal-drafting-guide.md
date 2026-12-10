@@ -73,18 +73,21 @@ is labelled as an estimate.
 
 Every draft uses **"DTR - Tile Leak Repair - Short Proposal (Good / Better / Best)"**
 (`short`, uid `0e5d788e-656e-40f5-a4af-cb03ffc92fc0`). The tool forces it, whatever you send. It has the same options
-as the Tile template, DTR-CUSTOM-GOOD / DTR-CUSTOM-BETTER / DTR-TILE-BEST, on the short layout "DTR Proposal - Short"
-(no logo, financing, CertainTeed, comparison or letter pages).
+as the Tile template on the short layout "DTR Proposal - Short" (no logo, financing, CertainTeed, comparison or
+letter pages).
+
+**Line items are standard (owner, 2026-12-10):** the tool puts each option on ONE product with ONE name, whatever
+the template carries — `DTR-CUSTOM-GOOD` "GOOD - Leak Repair", `DTR-CUSTOM-BETTER` "BETTER - Leak Repair",
+`DTR-CUSTOM-BEST` "BEST - Leak Repair" (no longer the Tile product `DTR-TILE-BEST`). Zuper's reports group lines by
+product and name; one option used to have 72 names. The job's wording goes in the option `title` and the scope.
 
 The other four DTR templates (Tile, Flat, Custom, Roof Replacement) still exist. Read old proposals with them, but
 never draft on them.
 
-**Because the BEST line's product is "Tile Leak Repair", the roof type still matters in your TEXT:**
+**The roof type still matters in your TEXT:**
 - Write the scope for the real roof material at the leak: tile, flat / modified bitumen, shingle, metal. The history
   put tile wording on about 20 non-tile roofs (DTR-31, 41, 45, 49, 62, 77, 78, 81, 119, 124, 126, 128, 130, 133,
   135, 136, 137, 60). Never write tile steps on a non-tile roof.
-- When the leak is NOT on tile, say so in `note` for Owen: "Roof is <material>; the Short template's BEST product
-  is named Tile Leak Repair — rename the line in Zuper if needed."
 - A roof replacement: never estimate a price; ask Owen.
 
 - **Mixed roofs: choose by where the failure is.** Tile lifted at a tile/flat junction → `tile`, plus a flat
