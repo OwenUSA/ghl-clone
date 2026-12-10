@@ -32,8 +32,9 @@ Diagnosis help: `knowledge/roof-leak-playbook.md`.
    overview, a leak close-up and the interior stain. If there is no roof photo, stop and tell Owen
    "needs inspection photos" (guide §5.1).
 3. **Template:** always the **Short Proposal** template (`short`; the tool forces it). Still identify the roof
-   material at the leak: write the scope for that material, and if it is not tile, warn Owen in `note` that the
-   BEST product is named "Tile Leak Repair".
+   material at the leak: write the scope for that material. The tool puts every option on the standard product
+   with the standard name ("GOOD - Leak Repair", "BETTER - Leak Repair", "BEST - Leak Repair"; 2026-12-10), so the
+   option's own `title` is where the job's wording goes - never ask Owen to rename a line.
 4. **Findings:** **count the leaks from every source and use the highest** (guide: intake "How many leaks?",
    inspection notes, Antonio's marked photos, Owen's notes, and **Frontdoor's `estimate_lines`** - one line per leak
    we submitted to AHS; every line is a leak in the proposal. No lines: compare the total with ~$1,300-1,900 per leak

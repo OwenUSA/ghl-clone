@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 from ..kpi_report import line_total, upgrade_tier
 from ..models import ZuperProposalLine
 from . import client, config, zapi
+from .products import standard_name
 
 log = logging.getLogger("zuper.proposals")
 
@@ -61,11 +62,14 @@ def job_line(item: dict, product: dict | None) -> dict:
     total = line_total(item)
     price = round(total / qty, 2) if qty else total
     category = p.get("product_category")
-    return {"line_item_type": "ITEM", "product_id": item.get("product_id") or p.get("product_id"),
+    code = item.get("product_id") or p.get("product_id")
+    return {"line_item_type": "ITEM", "product_id": code,
             "product_uid": item.get("product_uid") or p.get("product_uid"),
             "product_category": (category.get("category_uid") if isinstance(category, dict)
                                  else category),
-            "product_image": "", "product_name": p.get("product_name") or item.get("name"),
+            "product_image": "",
+            # A Good / Better / Best option lands under its ONE standard name (2026-12-10).
+            "product_name": standard_name(code) or p.get("product_name") or item.get("name"),
             "product_description": p.get("product_description") or item.get("description") or "",
             "product_type": item.get("product_type") or p.get("product_type") or "SERVICE",
             "uom": p.get("uom") or item.get("uom") or "Job", "quantity": qty, "price": price,

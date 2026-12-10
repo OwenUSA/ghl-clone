@@ -125,3 +125,16 @@ def test_the_scope_allows_only_the_job_lines_write(loaded, fake, on):
         with pytest.raises(client.ZuperError):
             client.request("PUT", "/jobs/%s/status" % uid, body={"status_uid": "s"})
     assert fake.jobs[uid].get("job_title") != "x"
+
+
+def test_a_standard_option_lands_on_the_job_under_its_standard_name():
+    """2026-12-10: the job line carries the ONE standard name, not the proposal's own title or
+    the catalog's placeholder ("GOOD - Custom Package (write scope and price on site)")."""
+    item = {"product_id": "DTR-CUSTOM-GOOD", "product_uid": "u-good", "quantity": 1,
+            "total": 650, "name": "GOOD - Targeted Garage Leak Repair"}
+    product = {"product_uid": "u-good", "product_id": "DTR-CUSTOM-GOOD",
+               "product_name": "GOOD - Custom Package (write scope and price on site)"}
+    assert proposals.job_line(item, product)["product_name"] == "GOOD - Leak Repair"
+    # Any other product keeps the catalog's name.
+    assert proposals.job_line({"product_id": "DTR-FLAT-BETTER", "total": 1900},
+                              PRODUCT)["product_name"] == PRODUCT["product_name"]

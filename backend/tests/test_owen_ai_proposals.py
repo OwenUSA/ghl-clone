@@ -22,6 +22,7 @@ from app.owen_ai import proposals, runner
 from app.registry import catalog
 from app.zuper import client
 from app.zuper.client import ZuperError
+from app.zuper.products import STANDARD
 from fastapi.testclient import TestClient
 from tests.zuper_support import zuper_env  # noqa: F401  (fixture)
 
@@ -206,7 +207,7 @@ def test_the_tool_reads_zuper_stores_a_pending_draft_and_writes_nothing(db, peop
     good, better, best = row.options
     # Products from the TEMPLATE; deposit 50% unless given; BEST recommended by default.
     assert good["product"]["code"] == "DTR-CUSTOM-GOOD"
-    assert best["product"]["code"] == "DTR-TILE-BEST"
+    assert best["product"]["code"] == "DTR-CUSTOM-BEST"      # standard, not the Tile product
     assert good["deposit"] == 325 and best["deposit"] == 1000 and best["is_recommended"]
     # HTML escaped except the allowed tags; warranty and payment terms added when missing.
     assert "<script>" not in good["scope_html"] and "&lt;script&gt;" in good["scope_html"]
@@ -282,7 +283,7 @@ def test_approve_sends_one_post_reads_it_back_and_tells_the_thread(db, people):
     assert "email" not in json.dumps(est["customer_service_address"])
     assert [o["deposit"] for o in est["proposal_options"]] == [325, 725, 1000]
     assert [o["line_items"][0]["product_id"] for o in est["proposal_options"]] == [
-        "DTR-CUSTOM-GOOD", "DTR-CUSTOM-BETTER", "DTR-TILE-BEST"]
+        "DTR-CUSTOM-GOOD", "DTR-CUSTOM-BETTER", "DTR-CUSTOM-BEST"]
     after = z.requests[before:]
     assert after[-1].method == "GET" and after[-1].url.path == "/api/estimate/new-160"
     note = db.query(OwenAiMessage).filter_by(thread_id=row.thread_id, role="system").one()
@@ -587,18 +588,23 @@ def test_read_proposal_returns_every_options_full_text(db, people):
     assert "read_proposal" in {name for name, *_ in tools.SPECS}
 
 
-def test_the_customer_reads_the_options_own_title_not_the_template_placeholder(db, people):
-    """DTR-195: the BEST line read "Maximum Protection Tile Leak Repair" on a cedar shake roof,
-    and GOOD / BETTER "Custom Package (write scope and price on site)"."""
+def test_every_option_goes_out_on_the_standard_product_and_name(db, people):
+    """2026-12-10: one option had 72 line names (each line carried the option's own title) and
+    BEST sat on the Tile product on any roof. Every line is now the standard product and name;
+    the option's title stays in option_description."""
     z = install()
     row = propose(db, people, z)
     call("POST", "/proposals/%d/approve" % row.id, "owner", people)
     est = json.loads(z.writes()[0].content)["estimate"]
-    names = [o["line_items"][0]["name"] for o in est["proposal_options"]]
-    assert names == ["GOOD - Targeted vent repair", "BETTER - Vent + roof edge",
-                     "BEST - Complete repair"]
-    assert [o["line_items"][0]["product_id"] for o in est["proposal_options"]] == [
-        "DTR-CUSTOM-GOOD", "DTR-CUSTOM-BETTER", "DTR-TILE-BEST"]       # same products
+    lines = [o["line_items"][0] for o in est["proposal_options"]]
+    assert [li["name"] for li in lines] == ["GOOD - Leak Repair", "BETTER - Leak Repair",
+                                            "BEST - Leak Repair"]
+    assert [li["product_id"] for li in lines] == [
+        "DTR-CUSTOM-GOOD", "DTR-CUSTOM-BETTER", "DTR-CUSTOM-BEST"]
+    assert [li["product_uid"] for li in lines] == [STANDARD[n]["uid"] for n in
+                                                   ("GOOD", "BETTER", "BEST")]
+    assert [o["option_description"] for o in est["proposal_options"]] == [
+        "Targeted vent repair", "Vent + roof edge", "Complete repair"]
 
 
 # ------------------------------------------------------------------------------- wording rules

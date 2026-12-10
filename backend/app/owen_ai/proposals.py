@@ -23,9 +23,10 @@ that job. It is NEVER sent, and it carries no banner pictures (no option_image).
 
 The body is the one PROVEN live on the TEST customer (dispatch:/opt/ops/zuper/zbrowser/nextmap/
 proposal/gbb_create.py + gbb_scoped.py -> DTR-154 / DTR-155, 2026-11-07): one ITEM line per
-option on the template's DTR package product, quantity 1, price = the option's price, deposit
+option on the DTR package product, quantity 1, price = the option's price, deposit
 50% unless given, the scope as the line's HTML description (Luis's convention), option title in
-`option_description`. Product uid/code come from the TEMPLATE, never from Claude.
+`option_description`. Product uid/code/name are the standard ones (`zuper/products.py`,
+2026-12-10), never from Claude.
 """
 from __future__ import annotations
 
@@ -46,6 +47,7 @@ from ..models import OwenAiMessage, OwenAiProposalDraft, OwenAiThread
 from ..registry import service as registry
 from ..zuper import client as zc
 from ..zuper import config as zuper_config
+from ..zuper.products import STANDARD as STANDARD_PRODUCTS
 from . import config, dossier
 
 TZ = ZoneInfo("America/New_York")
@@ -642,8 +644,11 @@ def _store(db: Session, spec: dict, spec_in: Any, facts: dict, target: str, fill
     options = []
     for o in spec["options"]:
         p = products[o["name"]]
-        options.append({**o, "product": {k: p[k] for k in ("code", "uid", "name", "type",
-                                                            "uom")}})
+        std = STANDARD_PRODUCTS[o["name"]]
+        # The standard product, whatever the template carries (its BEST is the Tile product).
+        options.append({**o, "product": {"code": std["code"], "uid": std["uid"],
+                                         "name": std["name"], "type": p.get("type") or "SERVICE",
+                                         "uom": p.get("uom") or "Job"}})
     layout = facts["template"].get("layout_template_uid") or DEFAULT_LAYOUT_UID
     stored = {"input": spec_in if isinstance(spec_in, dict) else {}, "note": spec["note"],
               "allow_second": spec["allow_second"],
@@ -780,13 +785,12 @@ SPECS = (("propose_proposal_draft", DESCRIPTION, input_schema(), tool_propose),)
 # ------------------------------------------------------------------------------ the body
 
 def line_name(o: dict) -> str:
-    """What the customer reads on the line (2026-11-18): the option and its own title, e.g.
-    "BEST - Full-Coverage Repair with Underlayment Replacement". The template's product names are
-    placeholders ("GOOD - Custom Package (write scope and price on site)") or name a roof the
-    job may not have ("BEST - Maximum Protection Tile Leak Repair" on a cedar shake roof, DTR-195);
-    the product code and uid still say which product it is."""
-    title = (o.get("option_description") or "").strip()
-    return ("%s - %s" % (o["name"], title) if title else o["product"]["name"])[:200]
+    """The option's standard line name (2026-12-10): "GOOD - Leak Repair", the same on every
+    proposal, so Zuper's reports group the lines. Until then (2026-11-18) the line carried the
+    option's own title, which gave one option 72 names; the title stays in `option_description`.
+    The template's product names were placeholders ("GOOD - Custom Package (write scope and price
+    on site)") or named a roof the job may not have (Tile on a cedar shake roof, DTR-195)."""
+    return STANDARD_PRODUCTS[o["name"]]["name"]
 
 
 def _line(o: dict) -> dict:
