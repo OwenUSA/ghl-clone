@@ -19,6 +19,9 @@ Three phases, each idempotent and safe to re-run:
   backfill  pulls every in-scope Zuper job through the ordinary sync engine, which brings the
             stage, title, address, owner, Checklist answers, notes, tasks and visits across.
 
+`--board NAME` (repeatable, 2026-12-18) limits all three phases to those CRM pipelines, so a
+board can be lined up without also making every other mirror-only board the account has.
+
 Reads Zuper with the operator's key (like `setup.py` and `load.py`), so it runs before the
 Settings switch is on. It never writes to Zuper: the client refuses a non-GET while
 `ZUPER_PULL_ONLY` is set, and `--commit` only writes to the CRM.
@@ -73,6 +76,17 @@ class Report:
     problems: list[str] = field(default_factory=list)
 
 
+def wanted(only: set[str] | None = None) -> dict[str, str]:
+    """The pipeline -> category pairs to line up: every mirrored one, or only those named."""
+    return {p: c for p, c in mapping.mirrored_categories().items() if not only or p in only}
+
+
+def _category_uids(only: set[str] | None) -> dict[str, str]:
+    names = set(wanted(only).values())
+    return {zapi.category_uid(c): zapi.category_name(c) for c in zapi.categories()
+            if zapi.category_name(c) in names}
+
+
 def _stages(db: Session, pipeline_id: int) -> list[Stage]:
     return list(db.scalars(select(Stage).where(Stage.pipeline_id == pipeline_id)
                            .order_by(Stage.position, Stage.id)))
@@ -91,10 +105,10 @@ def _link(db: Session, crm_type: str, crm_id: int, zuper_type: str, uid: str,
 
 # =============================================================================== boards
 
-def boards(db: Session, commit: bool, report: Report) -> None:
+def boards(db: Session, commit: bool, report: Report, only: set[str] | None = None) -> None:
     """The CRM's stages become Zuper's statuses, in Zuper's order."""
     by_name = {zapi.category_name(c): c for c in zapi.categories()}
-    for pipeline_name, category_name in mapping.mirrored_categories().items():
+    for pipeline_name, category_name in wanted(only).items():
         mirror_only = pipeline_name in mapping.MIRROR_ONLY_CATEGORIES
         entry: dict = {"pipeline": pipeline_name, "category": category_name,
                        "renamed": [], "created": [], "kept": [], "removed": []}
@@ -202,7 +216,7 @@ def _crm_id(record: dict, label: str) -> int | None:
         return None
 
 
-def links(db: Session, commit: bool, report: Report) -> None:
+def links(db: Session, commit: bool, report: Report, only: set[str] | None = None) -> None:
     """Pair what already exists on both sides: job <-> card, customer <-> contact."""
     counts = {"jobs_seen": 0, "jobs_linked": 0, "jobs_already": 0, "jobs_unmatched": 0,
               "contacts_linked": 0, "contacts_already": 0, "contacts_taken": 0,
@@ -220,8 +234,7 @@ def links(db: Session, commit: bool, report: Report) -> None:
         wid = mapping.text((o.custom_fields or {}).get("workiz_id"))
         if wid:
             by_workiz.setdefault(wid, o)
-    in_scope = {zapi.category_uid(c): zapi.category_name(c) for c in zapi.categories()
-                if zapi.category_name(c) in set(mapping.mirrored_categories().values())}
+    in_scope = _category_uids(only)
     matched: set[int] = set()
     for record in zapi.jobs():
         if mapping.job_category_uid(record) not in in_scope:
@@ -271,16 +284,22 @@ def links(db: Session, commit: bool, report: Report) -> None:
 
 # =============================================================================== backfill
 
-def backfill(db: Session, commit: bool, report: Report, limit: int = 0) -> None:
+def backfill(db: Session, commit: bool, report: Report, limit: int = 0,
+             only: set[str] | None = None) -> None:
     """Pull every in-scope Zuper job through the sync engine."""
     counts: dict[str, int] = {"jobs": 0}
+    records = list(zapi.jobs())
+    if only:
+        # Only the named boards' jobs: a card whose job LEFT one of them is moved by the sweep.
+        cats = _category_uids(only)
+        records = [r for r in records if mapping.job_category_uid(r) in cats]
     if not commit:
         report.backfill = {"would_pull": sum(
-            1 for r in zapi.jobs()
+            1 for r in records
             if mapping.stage_for_status(db, mapping.job_status_uid(r)) is not None
             or mapping.job_category_uid(r))}
         return
-    uids = [mapping.uid(r, "job_uid") for r in zapi.jobs()]
+    uids = [mapping.uid(r, "job_uid") for r in records]
     for i, uid in enumerate([u for u in uids if u]):
         if limit and i >= limit:
             break
@@ -302,15 +321,16 @@ def backfill(db: Session, commit: bool, report: Report, limit: int = 0) -> None:
 
 # =============================================================================== command
 
-def run(db: Session, *, commit: bool, phases: set[str], limit: int = 0) -> tuple[int, dict]:
+def run(db: Session, *, commit: bool, phases: set[str], limit: int = 0,
+        only: set[str] | None = None) -> tuple[int, dict]:
     report = Report()
     with client.operator_mode():
         if "boards" in phases:
-            boards(db, commit, report)
+            boards(db, commit, report, only)
         if "links" in phases:
-            links(db, commit, report)
+            links(db, commit, report, only)
         if "backfill" in phases:
-            backfill(db, commit, report, limit=limit)
+            backfill(db, commit, report, limit=limit, only=only)
     out = {"commit": commit, "pull_only": config.pull_only(), "boards": report.boards,
            "links": report.links, "backfill": report.backfill, "problems": report.problems}
     return (1 if report.problems else 0), out
@@ -353,13 +373,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--phase", action="append", choices=["boards", "links", "backfill"],
                     help="run only this phase (repeatable; default: all three)")
     ap.add_argument("--limit", type=int, default=0, help="backfill at most N jobs")
+    ap.add_argument("--board", action="append", metavar="PIPELINE",
+                    choices=sorted(mapping.mirrored_categories()),
+                    help="only this CRM pipeline (repeatable; default: every mirrored one)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
     db = SessionLocal()
     try:
         code, report = run(db, commit=args.commit,
                            phases=set(args.phase or ["boards", "links", "backfill"]),
-                           limit=args.limit)
+                           limit=args.limit, only=set(args.board or []) or None)
     finally:
         db.close()
     print(json.dumps(report, indent=2, default=str) if args.json else render(report))

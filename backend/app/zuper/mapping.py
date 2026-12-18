@@ -51,7 +51,10 @@ MIRROR_ONLY_CATEGORIES = {name: name for name in (
     "Miami Retail Repair", "Miami Retail Roof Replacement", "Miami Gutters",
     "Sarasota Repairs", "Sarasota Roof Replacement", "Sarasota Gutters",
     # 2026-09-25: an AHS job moves here (the same job) when it reaches Approved on AHS - Inspection.
-    "AHS - Repair & Review")}
+    "AHS - Repair & Review",
+    # 2026-12-18: the board every new AHS job is on (AHS work-order emails create jobs here since
+    # 2026-11-06). Without it a card whose job is on this board keeps the stage it had before.
+    "AHS Simple Flow")}
 
 
 def mirrored_categories() -> dict[str, str]:
