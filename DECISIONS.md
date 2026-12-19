@@ -8578,3 +8578,19 @@ recorded" and was counted twice in "All lines" — the agent's call is on the CR
 
 Also found, not changed: 3 leads' first contact is a Zuper call CANCELED before it connected
 (all already late); calls from personal cell phones stay invisible.
+
+## Amendment 2026-12-18 — AHS Simple Flow is mirrored into the CRM
+
+**Measured on production first:** Retail was level (125 of 126 Zuper jobs linked, every linked
+card on Zuper's column). AHS Simple Flow was not: 196 jobs, 166 linked, only 4 on the right stage
+(113 still read "Work Order Received") and 30 not in the CRM at all — the board was in no
+mirrored category, so `merge` skipped the job's status and the card kept the stage it had. Visits
+were already pulled for linked jobs (Retail 20 of 20, Simple Flow 128 of 148 in a -60/+30 day
+window); the 20 missing belong to the unlinked jobs.
+
+**Decision:** "AHS Simple Flow" joins `mapping.MIRROR_ONLY_CATEGORIES`. Nothing else changes: the
+mirror stays one way (`ZUPER_PULL_ONLY`), a card on it is never sent, and an AHS work-order email
+still creates its card on Dream Team Roofing AHS and its job on Simple Flow — the next pull then
+moves the card onto the Simple Flow pipeline. `python -m app.zuper.mirror --board "AHS Simple
+Flow"` lines up that board alone; without `--board` the command would also make the Repair &
+Review and regional pipelines, which the owner does not use now.

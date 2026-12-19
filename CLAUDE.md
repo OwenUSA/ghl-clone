@@ -759,6 +759,10 @@ again without them. The CRM's AHS pipeline still mirrors AHS - Inspection. See t
 are in `mapping.MIRROR_ONLY_CATEGORIES`: `mirror --phase boards` makes a CRM pipeline for each
 one the account has, and links / backfill / webhook / sweep pull their jobs. Setup, its check, the
 load and Send to Zuper still know `CATEGORIES` (AHS, Retail) only; a regional card is never sent.
+**AHS Simple Flow is mirrored too (2026-12-18)** — it is on `MIRROR_ONLY_CATEGORIES`, so a card
+whose job is on that board moves to a CRM pipeline of that name and stage, and its visits come with
+it. `mirror --board NAME` (repeatable) limits all three phases to the named pipelines, so one board
+can be lined up without making every other mirror-only board.
 
 ```bash
 uv run python -m app.zuper.mirror           # DRY RUN; --commit; --phase boards|links|backfill

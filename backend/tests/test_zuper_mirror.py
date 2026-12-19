@@ -512,3 +512,66 @@ def test_a_sweep_succeeds_when_a_whole_module_is_refused(armed, fake, monkeypatc
         state = zengine.sync_state(s)
         assert state.last_sweep_success_at is not None, state.last_error
         assert state.last_error is None
+
+
+# 2026-12-18: AHS Simple Flow, the board every new AHS job is on, is mirrored like the others.
+SIMPLE_FLOW = "AHS Simple Flow"
+SIMPLE_FLOW_STATUSES = ["Got a job from AHS", "New Dispatch", "Inspection Booked",
+                        "Proposal Creation", "Waiting on Customer", "Repair Booked",
+                        "Repair Day", "Job Completed", "Job Cancelled"]
+
+
+def test_an_ahs_card_follows_its_job_onto_simple_flow_with_only_that_board(
+        zworld, fake, monkeypatch):
+    """`--board "AHS Simple Flow"` makes that pipeline and moves the card whose job is there —
+    and makes no other mirror-only pipeline the account has."""
+    monkeypatch.setenv("ZUPER_PULL_ONLY", "true")
+    ahs_uid, _ = boards_of(fake)
+    sf = board(fake, SIMPLE_FLOW, SIMPLE_FLOW_STATUSES)
+    board(fake, GUTTERS, RETAIL_STATUSES)
+    cust = fake.new_customer(customer_first_name="Jane", customer_last_name="Roof")
+    job = fake.new_job(ahs_uid, job_title="Jane Roof - leak", customer={"customer_uid": cust})
+    fake.set_custom(fake.jobs[job], "Workiz Job #", "WZ-SF")
+    with SessionLocal() as s:
+        card = s.get(Opportunity, zworld.ids['jane_card'])
+        card.custom_fields = {**(card.custom_fields or {}), "workiz_id": "WZ-SF"}
+        s.commit()
+    run(commit=True, phases={"boards", "links", "backfill"}, only={AHS, "Retail"})
+    fake.jobs[job]["job_category"] = {"category_uid": sf}
+    fake.move_job(job, "st-%s-6" % SIMPLE_FLOW.lower())          # "Repair Day"
+    code, report = run(commit=True, phases={"boards", "links", "backfill"}, only={SIMPLE_FLOW})
+    assert code == 0, report["problems"]
+    assert [b["pipeline"] for b in report["boards"]] == [SIMPLE_FLOW]
+    assert stages(SIMPLE_FLOW) == SIMPLE_FLOW_STATUSES
+    with SessionLocal() as s:
+        assert s.scalar(select(Pipeline).where(Pipeline.name == GUTTERS)) is None
+        card = s.get(Opportunity, zworld.ids['jane_card'])
+        assert s.get(Pipeline, card.pipeline_id).name == SIMPLE_FLOW
+        assert s.get(Stage, card.stage_id).name == "Repair Day"
+    assert not fake.writes()
+
+
+def test_a_simple_flow_job_the_crm_lacks_arrives_with_its_visit(zworld, fake, monkeypatch):
+    from app.models import Appointment
+    monkeypatch.setenv("ZUPER_PULL_ONLY", "true")
+    boards_of(fake)
+    sf = board(fake, SIMPLE_FLOW, SIMPLE_FLOW_STATUSES)
+    cust = fake.new_customer(customer_first_name="Ana", customer_last_name="Tile")
+    job = fake.new_job(sf, job_title="Ana Tile - AHS", customer={"customer_uid": cust})
+    fake.move_job(job, "st-%s-2" % SIMPLE_FLOW.lower())          # "Inspection Booked"
+    fake.appointments["appt-sf"] = {"appointment_uid": "appt-sf", "job_uid": job,
+                                    "appointment_title": "Inspection", "is_deleted": False,
+                                    "start_time": "2026-12-22T14:00:00Z",
+                                    "end_time": "2026-12-22T15:00:00Z",
+                                    "updated_at": fake.tick()}
+    code, report = run(commit=True, phases={"boards", "links", "backfill"}, only={SIMPLE_FLOW})
+    assert code == 0, report["problems"]
+    with SessionLocal() as s:
+        m = s.scalar(select(ZuperMapping).where(ZuperMapping.zuper_uid == job))
+        card = s.get(Opportunity, m.crm_id)
+        assert s.get(Pipeline, card.pipeline_id).name == SIMPLE_FLOW
+        assert s.get(Stage, card.stage_id).name == "Inspection Booked"
+        [visit] = s.scalars(select(Appointment).where(
+            Appointment.opportunity_id == card.id)).all()
+        assert mapping.iso_minute(visit.starts_at) == "2026-12-22T14:00:00Z"
+    assert not fake.writes()
