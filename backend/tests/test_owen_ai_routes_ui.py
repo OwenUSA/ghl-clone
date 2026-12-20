@@ -117,3 +117,36 @@ def test_the_pages_draw_the_plan_and_keep_the_chats_days():
     page = _read("pages", "DispatchPage.tsx")
     # A stale Settings page must never wipe the days told in the chat.
     assert "technicians: forPageSave(techs)" in page and "crewDaysText(t)" in page
+
+
+@node
+def test_daily_chats_are_newest_day_first_and_fold_after_five():
+    """Owner, 2026-12-18: Daily sorted by updated_at put Fri Nov 13 (written in again) above this
+    week's days. It is by DAY now; five show, the rest behind "Show older", the open chat stays."""
+    got = run_js("owenAi.ts", """
+        const d = (id, day, upd) => ({ id, kind: 'daily', day, updated_at: upd + 'T12:00:00Z' })
+        const t = [d(1, '2026-11-13', '2026-12-18'), d(2, '2026-12-16', '2026-12-16'),
+                   d(3, '2026-12-14', '2026-12-14'), d(4, '2026-12-11', '2026-12-11'),
+                   d(5, '2026-12-10', '2026-12-10'), d(6, '2026-12-09', '2026-12-09'),
+                   d(7, '2026-12-08', '2026-12-08'),
+                   { id: 8, kind: 'task', day: null, updated_at: '2026-12-01T00:00:00Z' },
+                   { id: 9, kind: 'task', day: null, updated_at: '2026-12-18T00:00:00Z' }]
+        const g = m.groupThreads(t)
+        const daily = g.find((x) => x.group === 'Daily').threads
+        const ids = (list) => list.map((x) => x.id)
+        const fold = (all, active) => {
+          const r = m.shownThreads(daily, all, active)
+          return [ids(r.shown), r.hidden]
+        }
+        out({ daily: ids(daily), other: ids(g.find((x) => x.group === 'Other').threads),
+              folded: fold(false, null), open: fold(true, null),
+              activeOld: fold(false, 1), activeNew: fold(false, 2),
+              few: m.shownThreads(daily.slice(0, 5), false, null).hidden })
+    """)
+    assert got["daily"] == [2, 3, 4, 5, 6, 7, 1]          # by day, not by last activity
+    assert got["other"] == [9, 8]                          # other groups: most recently active
+    assert got["folded"] == [[2, 3, 4, 5, 6], 2]
+    assert got["open"] == [[2, 3, 4, 5, 6, 7, 1], 0]
+    assert got["activeOld"] == [[2, 3, 4, 5, 6, 1], 1]     # the chat on screen never vanishes
+    assert got["activeNew"] == [[2, 3, 4, 5, 6], 2]
+    assert got["few"] == 0                                 # five or fewer: no arrow

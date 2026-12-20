@@ -22,7 +22,8 @@ export function owenAiVisible(q: { isSuccess: boolean; data?: unknown }): boolea
   return q.isSuccess && q.data != null
 }
 
-export type ThreadLike = { id: number; kind: string; updated_at: string | null; archived?: boolean; parent_id?: number | null }
+export type ThreadLike = { id: number; kind: string; updated_at: string | null; archived?: boolean; parent_id?: number | null
+  day?: string | null }
 export type ThreadGroupName = 'Daily' | 'Jobs' | 'Other' | 'Audits'
 // Audits (2026-11-03) are the scheduled sweep's conversations: read-only, listed last.
 export const THREAD_GROUPS: readonly ThreadGroupName[] = ['Daily', 'Jobs', 'Other', 'Audits']
@@ -50,16 +51,31 @@ export function subChats<T extends ThreadLike>(threads: T[]): Map<number, T[]> {
   return out
 }
 
-/** Daily / Jobs / Other / Audits, each newest first by updated_at. Empty groups are left out.
+/** Daily / Jobs / Other / Audits, each newest first. Empty groups are left out.
+ * Daily is newest DAY first (2026-12-18, owner): sorting it by updated_at put an old day that was
+ * written in again (Fri Nov 13) above this week's. The rest stay most recently active first.
  * A sub-chat whose main chat is in the list is left out here (it is drawn under its main chat). */
 export function groupThreads<T extends ThreadLike>(threads: T[]): { group: ThreadGroupName; threads: T[] }[] {
   const ids = new Set(threads.map((t) => t.id))
   const top = threads.filter((t) => t.parent_id == null || !ids.has(t.parent_id))
+  const byActivity = (a: T, b: T) => time(b.updated_at) - time(a.updated_at) || b.id - a.id
+  const byDay = (a: T, b: T) => (b.day ?? '').localeCompare(a.day ?? '') || b.id - a.id
   return THREAD_GROUPS.map((group) => ({
     group,
-    threads: top.filter((t) => threadGroup(t.kind) === group)
-      .sort((a, b) => time(b.updated_at) - time(a.updated_at) || b.id - a.id),
+    threads: top.filter((t) => threadGroup(t.kind) === group).sort(group === 'Daily' ? byDay : byActivity),
   })).filter((g) => g.threads.length > 0)
+}
+
+/** How many Daily chats show before "Show older" (2026-12-18, owner). */
+export const DAILY_SHOWN = 5
+
+/** The first `limit` of a group, plus the open chat if it is older, so the chat on screen never
+ * disappears from the list. `hidden` is how many the arrow would add. */
+export function shownThreads<T extends { id: number }>(list: T[], all: boolean, activeId: number | null,
+  limit: number = DAILY_SHOWN): { shown: T[]; hidden: number } {
+  if (all || list.length <= limit) return { shown: list, hidden: 0 }
+  const shown = list.filter((t, i) => i < limit || t.id === activeId)
+  return { shown, hidden: list.length - shown.length }
 }
 
 export type MessageLike = { role: string; status: string; created_at: string | null }
