@@ -45,6 +45,11 @@ the holds section and the evidence rules — before judging.
 - Jobs migrated from the old AHS boards: steps done before 2026-10-31 may only show in the old
   board's history or in the chats — look there before calling a step missing.
 - You never contact anyone. Zuper changes only as a proposed list Owen OKs in the chat (step 7).
+- A SCHEDULED audit only reads (owner, 2026-12-18): Zuper, Zuper Connect and Quo through the
+  dossier / zuper_get / zuper_connect / quo_get, then report_issue / clear_issue. Every other tool
+  is refused to it, and the Frontdoor portal is never read. For each open alert decide: fixed
+  (we called / texted / visited / sent it — quote the evidence), the job closed or lost, or still
+  open. A job closed or deleted in Zuper has its alerts closed before the audit starts.
 
 ## Answer (short)
 

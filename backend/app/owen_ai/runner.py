@@ -92,7 +92,8 @@ def answer(db: Session, m: OwenAiMessage, turn: TurnFn) -> OwenAiMessage:
         # One job of a sweep: a FRESH session every time, never saved on the thread.
         note = agent.context_note("job", th.title, m.job_uid, None,
                                   datetime.now(NY).date().isoformat())
-        with changes.answering_message(m):          # an audit never proposes Zuper changes
+        # An audit only reads Zuper / Quo and raises / clears alerts (owner, 2026-12-18).
+        with changes.answering_message(m), agent.audit_only():
             result = turn(m.content, None, note)
     else:
         note = agent.context_note(th.kind, th.title, th.job_uid, th.job_number,
@@ -172,13 +173,50 @@ def due_slot(db: Session, now_ny: datetime) -> str | None:
     return None
 
 
-def start_sweep(db: Session, hhmm: str, jobs: list[dict], now_ny: datetime) -> OwenAiThread:
+def settle_finished(db: Session, jobs: list[dict], job_state) -> tuple[list[str], list[dict]]:
+    """Alerts on jobs that are no longer open on the board (owner, 2026-12-18): a job closed
+    (completed / cancelled / lost) or deleted in Zuper closes its alerts, saying so; a job still
+    open somewhere else is audited too. A job Zuper could not read keeps its alerts."""
+    listed = {j["uid"] for j in jobs}
+    by_job: dict[str, list] = {}
+    for a in alerts.open_for(db):
+        if a.job_uid not in listed:
+            by_job.setdefault(a.job_uid, []).append(a)
+    closed, extra = [], []
+    for uid, open_alerts in by_job.items():
+        try:
+            state, column = job_state(uid)
+        except Exception:
+            log.exception("owen_ai: could not read job %s for its alerts", uid)
+            continue
+        number = open_alerts[0].job_number or "?"
+        if state == "open":
+            extra.append({"uid": uid, "number": number, "stage": column or "?"})
+            continue
+        if state == "closed":
+            why = ("Job closed in Zuper (%s)." % column) if column else "Job closed in Zuper."
+        else:
+            why = "Job deleted in Zuper."
+        for a in open_alerts:
+            alerts.close(db, a, "resolved", why)
+        closed.append("#%s — %d alert%s: %s" % (number, len(open_alerts),
+                                               "" if len(open_alerts) == 1 else "s", why))
+    db.commit()
+    return closed, extra
+
+
+def start_sweep(db: Session, hhmm: str, jobs: list[dict], now_ny: datetime,
+                closed: list[str] | None = None) -> OwenAiThread:
     """One audit thread for this slot, one queued audit message per open job."""
     owner = alerts.owner(db)
     th = OwenAiThread(user_id=owner.id if owner else 0, kind="audit", day=now_ny.date(),
                       title=slot_title(now_ny.date(), hhmm))
     db.add(th)
     db.flush()
+    if closed:
+        db.add(OwenAiMessage(thread_id=th.id, role="assistant", status="done", kind="audit",
+                             content="Closed because the job is no longer open in Zuper:\n" +
+                             "\n".join("- " + c for c in closed)))
     for j in jobs:
         db.add(OwenAiMessage(thread_id=th.id, role="user", kind="audit", status="queued",
                              job_uid=j["uid"], content=AUDIT_PROMPT.format(
@@ -228,7 +266,7 @@ def finish_sweep(db: Session, th: OwenAiThread) -> OwenAiMessage | None:
     return m
 
 
-def maybe_sweep(db: Session, now_ny: datetime, list_jobs) -> OwenAiThread | None:
+def maybe_sweep(db: Session, now_ny: datetime, list_jobs, job_state=None) -> OwenAiThread | None:
     if not (config.enabled() and config.token_set() and config.sweep_times()):
         return None
     hhmm = due_slot(db, now_ny)
@@ -239,7 +277,11 @@ def maybe_sweep(db: Session, now_ny: datetime, list_jobs) -> OwenAiThread | None
     except Exception:
         log.exception("owen_ai: could not list jobs for the %s sweep", hhmm)
         return None
-    return start_sweep(db, hhmm, jobs, now_ny)
+    closed: list[str] = []
+    if job_state is not None:
+        closed, extra = settle_finished(db, jobs, job_state)
+        jobs = jobs + extra
+    return start_sweep(db, hhmm, jobs, now_ny, closed)
 
 
 def run_once(db: Session, turn: TurnFn) -> bool:
@@ -322,7 +364,7 @@ def main() -> None:                               # pragma: no cover - the conta
     while True:
         db = SessionLocal()
         try:
-            maybe_sweep(db, datetime.now(NY), dossier.open_jobs)
+            maybe_sweep(db, datetime.now(NY), dossier.open_jobs, dossier.job_state)
             busy = dispatch(db, pool, active, agent.run_turn, SessionLocal, slots) > 0
         except Exception:
             log.exception("owen_ai: runner loop error")

@@ -10,12 +10,31 @@ else without asking — no shell, no file writes, no web.
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import contextvars
 from dataclasses import dataclass, field
 
 from . import config, tools, uploads
 
 BUILTIN_TOOLS = ["Read", "Glob", "Grep", "Skill"]
 STEP_RESULT_MAX = 600
+
+# Set while a scheduled audit's turn runs (runner.answer): only tools.AUDIT_TOOL_NAMES are allowed.
+# A context variable, like proposals.answering: asyncio.run copies it into the turn.
+_AUDIT: contextvars.ContextVar[bool] = contextvars.ContextVar("owen_ai_audit", default=False)
+
+
+@contextlib.contextmanager
+def audit_only():
+    token = _AUDIT.set(True)
+    try:
+        yield
+    finally:
+        _AUDIT.reset(token)
+
+
+def allowed_tools() -> list[str]:
+    return BUILTIN_TOOLS + list(tools.AUDIT_TOOL_NAMES if _AUDIT.get() else tools.TOOL_NAMES)
 
 
 @dataclass
@@ -79,7 +98,7 @@ async def _run(prompt: str, session_id: str | None, note: str) -> TurnResult:
         setting_sources=["project"],               # the workspace's CLAUDE.md and skills
         system_prompt={"type": "preset", "preset": "claude_code", "append": note},
         tools=BUILTIN_TOOLS,
-        allowed_tools=BUILTIN_TOOLS + list(tools.TOOL_NAMES),
+        allowed_tools=allowed_tools(),
         permission_mode="dontAsk",
         mcp_servers={tools.SERVER_NAME: tools.server()},
         model=config.model(),

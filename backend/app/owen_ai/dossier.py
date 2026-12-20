@@ -771,6 +771,23 @@ def open_jobs(board: str = SIMPLE_FLOW, now: datetime | None = None) -> list[dic
     return _open_jobs(Reader(), board, now or datetime.now(UTC))[1]
 
 
+def job_state(uid: str) -> tuple[str, str]:
+    """("open" | "closed" | "deleted", the column's name). Raises on any other Zuper failure, so
+    a job that could not be read is never taken as closed."""
+    try:
+        row = _dict(zc.data_of(Reader().get("/jobs/%s" % uid)))
+    except zc.ZuperError as exc:
+        if exc.kind == "not_found":
+            return "deleted", ""
+        raise
+    if not row:
+        raise zc.ZuperError("bad_response", "no job in the answer")
+    name = str(_dict(row.get("current_job_status")).get("status_name") or "").strip()
+    if row.get("is_deleted"):
+        return "deleted", name
+    return ("open" if is_open(row) else "closed"), name
+
+
 def _open_jobs(r: Reader, board: str, now: datetime) -> tuple[str, list[dict]]:
     uid, name = board_uid(r, board)
     rows: list[dict] = []
