@@ -485,6 +485,14 @@ SPECS = SPECS + changes.SPECS
 
 TOOL_NAMES = tuple("mcp__%s__%s" % (SERVER_NAME, name) for name, *_ in SPECS)
 
+# A scheduled audit only READS Zuper and Quo and raises / clears alerts (owner, 2026-12-18): no
+# proposals, reports, pictures, attachments, sub-chats, Zuper changes or crew settings, and never
+# the Frontdoor portal. Every other tool is refused to an audit turn.
+AUDIT_TOOLS = ("job_dossier", "board_snapshot", "zuper_get", "zuper_connect", "quo_get",
+               "read_proposal", "find_ahs_dispatch", "job_photos",
+               "open_issues", "report_issue", "clear_issue")
+AUDIT_TOOL_NAMES = tuple("mcp__%s__%s" % (SERVER_NAME, n) for n in AUDIT_TOOLS)
+
 
 def server():
     """The SDK MCP server config. Imported lazily so nothing but the runner loads the SDK."""

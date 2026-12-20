@@ -196,3 +196,84 @@ def test_alerts_api_is_the_owners_only_and_dismiss_closes(db, owner):
     assert "called already" in r.json()["resolution"]
     assert c.post("/api/owen-ai/alerts/%d/dismiss" % a["id"], json={"why": "x"},
                   headers=heads["admin"]).status_code == 404
+
+
+# ------------------------------------------------- read-only audits, closed jobs (2026-12-18)
+
+def test_an_audit_turn_may_only_read_and_raise_or_clear_alerts(db, owner):
+    from app.owen_ai import tools
+    assert set(tools.AUDIT_TOOL_NAMES) <= set(tools.TOOL_NAMES)          # no typo'd tool name
+    seen = {}
+
+    def turn(prompt, session_id, note):
+        seen[prompt[:5]] = agent.allowed_tools()
+        return agent.TurnResult(text="ok", session_id="s")
+    runner.maybe_sweep(db, TUESDAY_0745, lambda board: [{"uid": "uid-1", "number": "801"}])
+    chat = OwenAiThread(user_id=owner[0].id, kind="task", title="mine")
+    db.add(chat)
+    db.flush()
+    db.add(OwenAiMessage(thread_id=chat.id, role="user", content="hello", status="queued"))
+    db.commit()
+    while runner.run_once(db, turn):
+        pass
+    audit, chat_tools = seen["Sched"], seen["hello"]
+    short = {t.rsplit("__", 1)[-1] for t in audit}
+    assert {"job_dossier", "zuper_get", "quo_get", "report_issue", "clear_issue"} <= short
+    for write in ("propose_proposal_draft", "make_inspection_report", "propose_zuper_changes",
+                  "propose_new_lead", "delegate_jobs", "frontdoor_dispatch", "set_crew_days"):
+        assert write not in short, write
+        assert any(t.endswith("__" + write) for t in chat_tools), write    # chats keep them
+    assert agent.allowed_tools() == chat_tools                             # switch is reset
+
+
+def test_a_sweep_closes_alerts_on_jobs_closed_or_deleted_in_zuper(db, owner):
+    done = _raise(db, rule="SF-PROP-02", job="uid-done")
+    lost = _raise(db, rule="SF-CHAT-03", job="uid-gone")
+    moved = _raise(db, rule="SF-HOLD-01", job="uid-moved")
+    blind = _raise(db, rule="SF-VISIT-03", job="uid-blind")
+    listed = _raise(db, rule="SF-QC-01", job="uid-1")
+
+    def job_state(uid):
+        if uid == "uid-blind":
+            raise RuntimeError("zuper down")
+        return {"uid-done": ("closed", "Job Completed"), "uid-gone": ("deleted", ""),
+                "uid-moved": ("open", "Repair Booked")}[uid]
+    th = runner.maybe_sweep(db, TUESDAY_0745, lambda board: [{"uid": "uid-1", "number": "801"}],
+                            job_state)
+    a = db.get(OwenAiAlert, done["id"])
+    assert a.status == "resolved" and a.resolution == "Job closed in Zuper (Job Completed)."
+    assert db.get(OwenAiAlert, lost["id"]).resolution == "Job deleted in Zuper."
+    for still in (moved, blind, listed):                  # open elsewhere / unreadable / listed
+        assert db.get(OwenAiAlert, still["id"]).status == "open"
+    queued = {m.job_uid for m in db.query(OwenAiMessage).filter_by(thread_id=th.id, kind="audit",
+                                                                    role="user")}
+    assert queued == {"uid-1", "uid-moved"}               # the moved job is audited too
+    note = db.query(OwenAiMessage).filter_by(thread_id=th.id, role="assistant").first()
+    assert "#801 — 1 alert: Job closed in Zuper (Job Completed)." in note.content
+
+
+def test_job_state_reads_the_column_and_never_guesses(monkeypatch):
+    from app.owen_ai import dossier
+    from app.zuper import client as zc
+    answers = {
+        "/jobs/a": {"data": {"current_job_status": {"status_name": "Job Completed",
+                                                    "status_type": "COMPLETED"}}},
+        "/jobs/b": {"data": {"current_job_status": {"status_name": "Job Cancelled",
+                                                    "status_type": "CANCELED"}}},
+        "/jobs/c": {"data": {"current_job_status": {"status_name": "Repair Booked",
+                                                    "status_type": "SCHEDULED"}}},
+    }
+
+    def get(self, path, params=None):
+        if path == "/jobs/gone":
+            raise zc.ZuperError("not_found")
+        if path == "/jobs/down":
+            raise zc.ZuperError("unavailable")
+        return answers[path]
+    monkeypatch.setattr(dossier.Reader, "get", get)
+    assert dossier.job_state("a") == ("closed", "Job Completed")
+    assert dossier.job_state("b") == ("closed", "Job Cancelled")
+    assert dossier.job_state("c") == ("open", "Repair Booked")
+    assert dossier.job_state("gone") == ("deleted", "")
+    with pytest.raises(zc.ZuperError):
+        dossier.job_state("down")                     # unreadable is never "closed"
