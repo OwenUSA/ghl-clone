@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { OwenAiAlertSeverity, OwenAiThread } from '../../lib/api'
-import { SEVERITIES, SEVERITY_LABEL, alertsBadge, groupThreads, jobNumber, subChats, type OwenAiTab } from '../../lib/owenAi'
+import { SEVERITIES, SEVERITY_LABEL, DAILY_SHOWN, alertsBadge, groupThreads, jobNumber, shownThreads, subChats, type OwenAiTab } from '../../lib/owenAi'
 import { BLUE, INK, LINE, MUTED, RED, SEVERITY_COLORS, SIDEBAR_BG, chipBtn } from './tokens'
 
 /**
  * The left column: Chats | Alerts on top (2026-11-03); under Chats, Today / Job… / New chat, then
- * every open conversation grouped Daily / Jobs / Other / Audits, newest first. Under Alerts, the
+ * every open conversation grouped Daily / Jobs / Other / Audits, newest first (Daily: the five newest
+ * days, the rest behind "Show older"). Under Alerts, the
  * open counts per severity (the alerts themselves fill the right side). On a narrow screen it is a drawer over the chat (like the Dispatch
  * assistant's chat list).
  */
@@ -22,6 +23,7 @@ export function ThreadList({ threads, loading, error, activeId, onOpen, onToday,
 }) {
   const [jobOpen, setJobOpen] = useState(false)
   const [job, setJob] = useState('')
+  const [olderDaily, setOlderDaily] = useState(false)
   const submitJob = () => {
     const n = jobNumber(job)
     if (!n) return
@@ -119,11 +121,15 @@ export function ThreadList({ threads, loading, error, activeId, onOpen, onToday,
         {!loading && !error && threads.length === 0 && (
           <div style={{ color: MUTED, fontSize: 12, padding: '4px 8px' }}>Your conversations will appear here.</div>
         )}
-        {groups.map((g) => (
+        {groups.map((g) => {
+          const { shown, hidden } = g.group === 'Daily' ? shownThreads(g.threads, olderDaily, activeId)
+            : { shown: g.threads, hidden: 0 }
+          const canFold = g.group === 'Daily' && (hidden > 0 || olderDaily) && g.threads.length > DAILY_SHOWN
+          return (
           <div key={g.group} style={{ marginTop: 10 }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: MUTED, padding: '0 8px 4px',
               textTransform: 'uppercase', letterSpacing: 0.4 }}>{g.group}</div>
-            {g.threads.flatMap((p) => [p, ...(kids.get(p.id) ?? [])]).map((t) => {
+            {shown.flatMap((p) => [p, ...(kids.get(p.id) ?? [])]).map((t) => {
               const active = t.id === activeId
               const sub = t.parent_id != null && kids.has(t.parent_id)
               const n = kids.get(t.id)?.length ?? 0
@@ -157,8 +163,22 @@ export function ThreadList({ threads, loading, error, activeId, onOpen, onToday,
                 </div>
               )
             })}
+            {canFold && (
+              <button type="button" onClick={() => setOlderDaily(!olderDaily)} aria-expanded={olderDaily}
+                className="hover:bg-[rgb(234,236,240)]"
+                style={{ width: '100%', textAlign: 'left', borderRadius: 8, padding: '6px 10px', fontSize: 12,
+                  color: MUTED, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+                  strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+                  style={{ transform: olderDaily ? 'rotate(180deg)' : undefined }}>
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+                {olderDaily ? 'Show fewer' : `Show older (${hidden})`}
+              </button>
+            )}
           </div>
-        ))}
+          )
+        })}
       </div>}
     </aside>
   )
