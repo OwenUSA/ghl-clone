@@ -190,7 +190,7 @@ function RunDetail({ runId, onClose }: { runId: number; onClose: () => void }) {
       {run.isError && <div role="alert" style={{ fontSize: 13, color: 'rgb(180,35,24)' }}>{(run.error as Error).message}</div>}
       {r && (
         <>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginBottom: 14 }}>
+          <div className="grid max-md:![grid-template-columns:repeat(2,minmax(0,1fr))]" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginBottom: 14 }}>
             <Stat label="Outcome" value={<Chip text={outcomeLabel(r.outcome)} {...(OUTCOME_TONE[r.outcome] ?? OUTCOME_TONE.queued)} />} />
             <Stat label="Mode" value={r.is_test ? 'Try-it test' : modeLabel(r.mode)} />
             <Stat label="Subject" value={r.subject || '—'} />
@@ -276,13 +276,13 @@ function Metrics() {
       {m.isError && <div role="alert" style={{ marginTop: 10, fontSize: 13, color: 'rgb(180,35,24)' }}>{(m.error as Error).message}</div>}
       {d && (
         <>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginTop: 12 }}>
+          <div className="grid max-md:![grid-template-columns:repeat(2,minmax(0,1fr))]" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginTop: 12 }}>
             <Card title="Runs"><div style={{ fontSize: 30, fontWeight: 500, color: INK }} data-metric="runs">{d.runs}</div></Card>
             <Card title="Cost"><div style={{ fontSize: 30, fontWeight: 500, color: INK }}>{formatCost(d.total_cost)}</div></Card>
             <Card title="Average latency"><div style={{ fontSize: 30, fontWeight: 500, color: INK }}>{formatLatency(d.avg_latency_ms)}</div></Card>
             <Card title="Open knowledge gaps"><div style={{ fontSize: 30, fontWeight: 500, color: INK }}>{d.open_knowledge_gaps}</div></Card>
           </div>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, marginTop: 12 }}>
+          <div className="grid max-md:![grid-template-columns:minmax(0,1fr)]" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, marginTop: 12 }}>
             <Card title="Runs per day">
               <BarList rows={bars(d.per_day, (r) => r.day.slice(5), (r) => r.runs)} />
             </Card>

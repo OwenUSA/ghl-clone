@@ -159,7 +159,7 @@ function BuilderLoaded({ user, agent, onBack }: { user: Me; agent: AiAgentDetail
             {dirty ? 'Unsaved changes' : 'Unpublished changes'}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-8">
+        <div className="phone-wrap ml-auto flex items-center gap-8 max-md:[&_button]:whitespace-nowrap">
           {voice && (
             <>
               <span style={{ fontSize: 13, color: MUTED }}>{ANSWERING_TITLE}</span>
@@ -238,8 +238,8 @@ function BuilderLoaded({ user, agent, onBack }: { user: Me; agent: AiAgentDetail
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1" style={{ padding: 16, gap: 16 }}>
-        <nav aria-label="Agent sections" className="shrink-0 overflow-y-auto bg-white"
+      <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto max-md:!p-[12px] max-md:[&>*]:!w-full max-md:[&>*]:!max-w-none max-md:[&>*]:!flex-none" style={{ padding: 16, gap: 16 }}>
+        <nav aria-label="Agent sections" className="shrink-0 overflow-y-auto bg-white max-md:flex max-md:overflow-x-auto max-md:[&>button]:!w-auto max-md:[&>button]:shrink-0"
           style={{ width: 210, border: `1px solid ${LINE}`, borderRadius: 8, padding: 8 }}>
           {sections.map((s) => (
             <button key={s.key} type="button" onClick={() => setSection(s.key)}
@@ -994,7 +994,7 @@ function TryItPanel({ agent, draft }: { agent: AiAgentDetail; draft: Draft }) {
 
   return (
     <aside aria-label="Try it" className="flex shrink-0 flex-col bg-white"
-      style={{ width: 380, border: `1px solid ${LINE}`, borderRadius: 8 }}>
+      style={{ width: 380, maxWidth: 'calc(100vw - 32px)', border: `1px solid ${LINE}`, borderRadius: 8 }}>
       <div className="flex items-center" style={{ padding: '12px 14px', borderBottom: `1px solid ${LINE}` }}>
         <div>
           <div style={{ fontSize: 15, fontWeight: 600, color: INK }}>Try it</div>

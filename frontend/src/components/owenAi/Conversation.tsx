@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { MicButton } from '../MicButton'
+import { useIsPhone } from '../../lib/viewport'
 import { owenAiUploadPicture } from '../../lib/api'
 import type { OwenAiMessage, OwenAiStep, OwenAiThreadDetail, OwenAiUpload } from '../../lib/api'
 import { auditPromptLabel, bubbleText, busySince, changeSetPlacement, elapsed, excerpt, lastPlanId, prettyJson, runFooter, threadBusy, toolsLabel } from '../../lib/owenAi'
@@ -42,6 +43,7 @@ export function Conversation({ thread, loading, error, onSend, sending, sendErro
   const since = busySince(messages)
   const now = useNow(busy)
   const audit = thread?.kind === 'audit'
+  const phone = useIsPhone()
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) },
     [messages.length, busy, thread?.id, sendError])
@@ -85,7 +87,7 @@ export function Conversation({ thread, loading, error, onSend, sending, sendErro
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div style={{ flex: 1, overflowY: 'auto' }}>
-        <div style={{ maxWidth: 980, margin: '0 auto', padding: '20px 12px 8px' }}>
+        <div style={{ maxWidth: 980, margin: '0 auto', padding: phone ? '12px 14px 8px' : '20px 12px 8px' }}>
           {loading && <div style={{ color: MUTED, fontSize: 13 }}>Loading the conversation…</div>}
           {error && <div role="alert" style={{ color: RED, fontSize: 13 }}>Could not load this conversation: {error}</div>}
           {thread && !loading && messages.length === 0 && (
@@ -123,9 +125,10 @@ export function Conversation({ thread, loading, error, onSend, sending, sendErro
         <div style={{ padding: '8px 12px 14px', fontSize: 12, color: MUTED, textAlign: 'center' }}>
           A scheduled audit — read only. Open a job's chat from Alerts to ask about it.</div>
       ) : (
-        <div style={{ padding: '8px 12px 18px', background: 'linear-gradient(transparent, rgb(249,250,251) 30%)' }}>
+        <div style={{ padding: phone ? '6px 8px calc(8px + env(safe-area-inset-bottom))' : '8px 12px 18px',
+          background: 'linear-gradient(transparent, rgb(249,250,251) 30%)' }}>
           <div style={{ maxWidth: 980, margin: '0 auto' }}>
-            <Composer value={draft} onChange={setDraft} onSend={send} blocked={blocked}
+            <Composer value={draft} onChange={setDraft} onSend={send} blocked={blocked} phone={phone}
               pictures={pics} onPictures={addPictures} onRemovePicture={removePicture} uploading={uploading}
               placeholder={disabledReason ?? (busy ? 'Owen AI is working — wait for the answer…'
                 : messages.length ? 'Reply to Owen AI…' : 'How can I help?')} />
@@ -158,13 +161,13 @@ function UserBubble({ m }: { m: OwenAiMessage }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', margin: '14px 0' }}>
       {pictures.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, maxWidth: '80%',
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, maxWidth: '88%',
           marginBottom: text ? 6 : 0 }}>
           {pictures.map((u) => <SentPicture key={u.id} u={u} />)}
         </div>
       )}
       {text && (
-        <div style={{ maxWidth: '80%', background: 'rgb(240,238,232)', color: INK, borderRadius: 18,
+        <div style={{ maxWidth: '88%', background: 'rgb(240,238,232)', color: INK, borderRadius: 18,
           padding: '10px 16px', fontSize: 15, lineHeight: '22px', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
           {text}</div>
       )}
@@ -269,8 +272,11 @@ const pre: React.CSSProperties = { margin: '4px 0 0', padding: '6px 8px', backgr
   maxHeight: 320, overflowY: 'auto', border: `1px solid ${LINE}`, borderRadius: 6, fontSize: 11,
   lineHeight: '16px', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: MONO }
 
-function Composer({ value, onChange, onSend, blocked, placeholder, pictures, onPictures, onRemovePicture, uploading }: {
+function Composer({ value, onChange, onSend, blocked, placeholder, pictures, onPictures, onRemovePicture, uploading,
+  phone = false }: {
   value: string; onChange: (v: string) => void; onSend: () => void; blocked: boolean; placeholder: string
+  /** On a phone the keyboard's Return makes a new line; the arrow button sends. */
+  phone?: boolean
   pictures: Pending[]; onPictures: (files: File[]) => void; onRemovePicture: (key: number) => void; uploading: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -289,7 +295,7 @@ function Composer({ value, onChange, onSend, blocked, placeholder, pictures, onP
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { if (blocked) return; e.preventDefault(); setOver(false); onPictures(Array.from(e.dataTransfer.files)) }}
       style={{ background: '#fff', border: `1px solid ${over ? BLUE : LINE}`, borderRadius: 20,
-        boxShadow: '0 4px 20px rgba(16,24,40,0.06)', padding: '14px 14px 10px 18px' }}>
+        boxShadow: '0 4px 20px rgba(16,24,40,0.06)', padding: phone ? '10px 8px 6px 14px' : '14px 14px 10px 18px' }}>
       {pictures.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
           {pictures.map((p) => (
@@ -317,20 +323,20 @@ function Composer({ value, onChange, onSend, blocked, placeholder, pictures, onP
         }}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onSend() }
+          if (e.key === 'Enter' && !e.shiftKey && !phone && !e.nativeEvent.isComposing) { e.preventDefault(); onSend() }
         }}
         style={{ width: '100%', resize: 'none', border: 'none', outline: 'none', fontSize: 15, lineHeight: '22px',
-          color: INK, background: 'transparent', maxHeight: 200 }} />
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+          color: INK, background: 'transparent', maxHeight: phone ? 140 : 200 }} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: phone ? 2 : 6 }}>
         <span style={{ fontSize: 12, color: MUTED, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          Enter to send · Shift+Enter for a new line</span>
+          {phone ? '' : 'Enter to send · Shift+Enter for a new line'}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <input ref={pick} type="file" accept="image/*,.heic,.heif" multiple hidden
             onChange={(e) => { onPictures(Array.from(e.target.files ?? [])); e.target.value = '' }} />
           <button type="button" aria-label="Add pictures" title="Add pictures (or paste / drop them here)"
             disabled={blocked || pictures.length >= MAX_PICTURES} onClick={() => pick.current?.click()}
-            style={{ width: 32, height: 32, borderRadius: 10, display: 'flex', alignItems: 'center',
-              justifyContent: 'center', color: blocked ? 'rgb(152,162,179)' : MUTED }}>
+            style={{ width: phone ? 40 : 32, height: phone ? 40 : 32, borderRadius: 10, display: 'flex',
+              alignItems: 'center', justifyContent: 'center', color: blocked ? 'rgb(152,162,179)' : MUTED }}>
             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
@@ -338,8 +344,8 @@ function Composer({ value, onChange, onSend, blocked, placeholder, pictures, onP
           </button>
           <MicButton value={value} onChange={onChange} disabled={blocked} />
           <button type="button" aria-label="Send" disabled={!ready} onClick={onSend}
-            style={{ width: 32, height: 32, borderRadius: 10, display: 'flex', alignItems: 'center',
-              justifyContent: 'center', background: ready ? BLUE : 'rgb(234,236,240)',
+            style={{ width: phone ? 40 : 32, height: phone ? 40 : 32, borderRadius: phone ? 20 : 10, display: 'flex',
+              alignItems: 'center', justifyContent: 'center', background: ready ? BLUE : 'rgb(234,236,240)',
               color: ready ? '#fff' : 'rgb(152,162,179)', transition: 'background 120ms' }}>
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

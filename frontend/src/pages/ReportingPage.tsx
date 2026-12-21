@@ -269,11 +269,12 @@ export function ReportingPage({ user }: { user?: AiUser | null }) {
   const srcMap = Object.fromEntries(sources.map((s) => [s.source, s.calls]))
 
   return (
-    <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden"
+    <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden"
       style={{ backgroundColor: 'rgb(249,250,251)' }}>
-      <div className="flex shrink-0 items-center gap-6 overflow-x-auto bg-white px-4"
-        style={{ height: 90, borderBottom: '1px solid rgb(234,236,240)' }}>
-        <div className="shrink-0" style={{ fontSize: 18, fontWeight: 500, color: 'rgb(31,41,55)' }}>
+      {/* On a phone (2026-12-21) the top bar names the page: only the tabs, 44 px high. */}
+      <div className="flex shrink-0 items-center gap-6 overflow-x-auto bg-white px-4 max-md:!h-[44px] max-md:!gap-[18px]"
+        style={{ height: 90, borderBottom: '1px solid rgb(234,236,240)', scrollbarWidth: 'none' }}>
+        <div className="shrink-0 max-md:hidden" style={{ fontSize: 18, fontWeight: 500, color: 'rgb(31,41,55)' }}>
           Reporting
         </div>
         {TABS.filter((t) => !DISPATCH_ONLY.has(t.key) || canOpenAiAgents(user)).map((t) => (
@@ -292,10 +293,10 @@ export function ReportingPage({ user }: { user?: AiUser | null }) {
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-6 max-md:!p-[12px]">
         {tab === 'call' && (
           <>
-            <div style={{ fontSize: 30, fontWeight: 500, color: 'rgb(16,24,40)', marginBottom: 16 }}>
+            <div className="max-md:!text-[22px]" style={{ fontSize: 30, fontWeight: 500, color: 'rgb(16,24,40)', marginBottom: 16 }}>
               Call report
             </div>
             <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -348,7 +349,7 @@ export function ReportingPage({ user }: { user?: AiUser | null }) {
               ))}
             </div>
 
-            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' }}>
+            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))' }}>
               <Card title="Call by status">
                 <div className="flex items-center justify-center gap-8">
                   <Donut segments={segs(byStatus)} caption="Total"
@@ -473,7 +474,7 @@ export function ReportingPage({ user }: { user?: AiUser | null }) {
             </div>
 
             <div className="mt-4 grid gap-4"
-              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' }}>
+              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))' }}>
               <Card title="Channel">
                 {(appts.data?.total ?? 0) === 0 ? <NoData /> : (
                   <div className="flex items-center justify-center gap-10">
@@ -517,7 +518,7 @@ export function ReportingPage({ user }: { user?: AiUser | null }) {
             </div>
 
             <div className="mt-4 grid gap-4"
-              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' }}>
+              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))' }}>
               <Card title="Outcomes">
                 {Object.keys(appts.data?.outcomes ?? {}).length === 0 ? <NoData /> : (
                   <div className="flex items-center justify-center gap-10">

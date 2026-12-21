@@ -9,7 +9,8 @@ import { Conversation } from '../components/owenAi/Conversation'
 import { StatusStrip } from '../components/owenAi/StatusStrip'
 import { ThreadList } from '../components/owenAi/ThreadList'
 import { OWEN_AI_STATUS_KEY, useOwenAiStatus } from '../components/owenAi/useOwenAiStatus'
-import { INK, MUTED, NARROW, chipBtn } from '../components/owenAi/tokens'
+import { BLUE, INK, LINE, MUTED, NARROW } from '../components/owenAi/tokens'
+import { useIsPhone } from '../lib/viewport'
 import {
   ApiError, owenAiAlerts, owenAiApproveProposal, owenAiDismissAlert, owenAiEditThread, owenAiOpenThread,
   owenAiLeads, owenAiProposalPictures, owenAiProposals, owenAiRejectProposal, owenAiSend, owenAiThread, owenAiThreads, type OwenAiAlert, type OwenAiAlertStatus, type OwenAiOpenKind, type OwenAiThreadDetail,
@@ -49,6 +50,9 @@ export function OwenAiPage({ focus = null }: { focus?: Focus | null } = {}) {
   const qc = useQueryClient()
   const status = useOwenAiStatus({ poll: true })
   const narrow = useNarrow()
+  // On a phone the shell's top bar already says "Owen AI" (2026-12-21), so the page's own title
+  // bar is not drawn and every pixel goes to the conversation.
+  const phone = useIsPhone()
   const [drawer, setDrawer] = useState(() => !isNarrowNow())
   const [activeId, setActiveIdState] = useState<number | null>(remembered)
   const [problem, setProblem] = useState<string | null>(null)
@@ -213,13 +217,15 @@ export function OwenAiPage({ focus = null }: { focus?: Focus | null } = {}) {
   const title = thread.data?.title
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100vh', overflow: 'hidden', backgroundColor: PAGE_BG }}>
+    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100%', overflow: 'hidden', backgroundColor: PAGE_BG }}>
       <style>{KEYFRAMES}</style>
-      <div className="flex shrink-0 items-end bg-white px-4"
-        style={{ height: 56, borderBottom: '1px solid rgb(234,236,240)', paddingBottom: 12 }}>
-        <div style={{ fontSize: 18, fontWeight: 500, color: 'rgb(31,41,55)', lineHeight: '24px' }}>Owen AI</div>
-      </div>
-      <StatusStrip status={status.data} />
+      {!phone && (
+        <div className="flex shrink-0 items-end bg-white px-4"
+          style={{ height: 56, borderBottom: '1px solid rgb(234,236,240)', paddingBottom: 12 }}>
+          <div style={{ fontSize: 18, fontWeight: 500, color: 'rgb(31,41,55)', lineHeight: '24px' }}>Owen AI</div>
+        </div>
+      )}
+      <StatusStrip status={status.data} compact={narrow} />
       <div className="flex min-h-0 flex-1" style={{ position: 'relative', overflow: 'hidden' }}>
         {drawer && narrow && (
           <div onClick={() => setDrawer(false)} style={{ position: 'absolute', inset: 0,
@@ -237,14 +243,23 @@ export function OwenAiPage({ focus = null }: { focus?: Focus | null } = {}) {
             pendingProposals={(drafts.data?.pending ?? 0) + (newLeads.data?.pending ?? 0)} />
         )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px 0' }}>
-            <button type="button" onClick={() => setDrawer(!drawer)} aria-expanded={drawer} style={chipBtn}>
-              {drawer ? 'Hide conversations' : 'Conversations'}</button>
-            {tab !== 'chats' ? (
-              <span style={{ fontSize: 13, color: MUTED }}>{tab === 'alerts' ? 'Alerts' : tab === 'reports' ? 'Reports' : 'Proposals'}</span>
-            ) : title && activeId != null && (
-              <span style={{ fontSize: 13, color: MUTED, overflow: 'hidden', textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap', minWidth: 0 }}>{title}</span>)}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: narrow ? '8px 10px' : '8px 12px 0',
+            ...(narrow ? { background: '#fff', borderBottom: `1px solid ${LINE}` } : {}) }}>
+            <button type="button" onClick={() => setDrawer(!drawer)} aria-expanded={drawer}
+              aria-label={drawer ? 'Hide conversations' : 'Show conversations'}
+              className="hover:bg-[rgb(242,244,247)]"
+              style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, height: narrow ? 36 : 30,
+                padding: '0 10px', borderRadius: 10, border: `1px solid ${LINE}`,
+                background: '#fff', color: INK, fontSize: 13, fontWeight: 500 }}>
+              <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></svg>
+              {narrow ? 'Chats' : drawer ? 'Hide' : 'Conversations'}
+            </button>
+            <span style={{ fontSize: narrow ? 14 : 13, fontWeight: narrow ? 500 : 400, color: narrow ? INK : MUTED,
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+              {tab !== 'chats' ? (tab === 'alerts' ? 'Alerts' : tab === 'reports' ? 'Reports' : 'Proposals')
+                : activeId != null ? (title ?? '') : ''}</span>
           </div>
           {tab === 'reports' ? (
             <ReportsView />
@@ -268,17 +283,31 @@ export function OwenAiPage({ focus = null }: { focus?: Focus | null } = {}) {
               dismissingId={dismiss.isPending ? (dismiss.variables?.id ?? null) : null}
               dismissError={dismissError} problem={problem} />
           ) : activeId == null ? (
-            <div className="flex flex-1 flex-col items-center justify-center" style={{ padding: 24, textAlign: 'center' }}>
-              <div style={{ fontSize: 22, color: INK, marginBottom: 8 }}>What do you want to know?</div>
-              <div style={{ fontSize: 14, color: MUTED, maxWidth: 420 }}>
-                Open <strong>Today</strong> for the day's conversation, <strong>Job…</strong> for one job, or
-                start a <strong>New chat</strong>.</div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button type="button" disabled={start.isPending} onClick={() => start.mutate({ kind: 'daily' })}
-                  style={{ ...chipBtn, fontSize: 13, color: INK, padding: '6px 14px' }}>Today</button>
-                <button type="button" disabled={start.isPending} onClick={() => start.mutate({ kind: 'task' })}
-                  style={{ ...chipBtn, fontSize: 13, color: INK, padding: '6px 14px' }}>New chat</button>
+            <div className="flex flex-1 flex-col items-center justify-center"
+              style={{ padding: 24, textAlign: 'center', overflowY: 'auto' }}>
+              <div aria-hidden="true" style={{ width: 52, height: 52, borderRadius: 16, display: 'flex',
+                alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: '#fff',
+                background: 'linear-gradient(135deg, rgb(41,112,255), rgb(124,58,237))',
+                boxShadow: '0 8px 24px rgba(41,112,255,0.25)' }}>
+                <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}
+                  strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" />
+                </svg>
               </div>
+              <div style={{ fontSize: narrow ? 20 : 22, fontWeight: 600, color: INK, marginBottom: 6 }}>
+                What do you want to know?</div>
+              <div style={{ fontSize: 14, color: MUTED, maxWidth: 360, lineHeight: '21px' }}>
+                Start with today's work, one job, or anything else.</div>
+              <div style={{ display: 'grid', gap: 10, marginTop: 20, width: '100%', maxWidth: 420,
+                gridTemplateColumns: narrow ? '1fr' : '1fr 1fr' }}>
+                <StartCard title="Today" hint="The jobs, the calls, what needs doing" disabled={start.isPending}
+                  onClick={() => start.mutate({ kind: 'daily' })} />
+                <StartCard title="New chat" hint="Ask Owen AI anything" disabled={start.isPending}
+                  onClick={() => start.mutate({ kind: 'task' })} />
+              </div>
+              <button type="button" onClick={() => setDrawer(true)}
+                style={{ marginTop: 14, fontSize: 13, color: BLUE, fontWeight: 500, padding: 8 }}>
+                Open a job or an earlier chat</button>
               {problem && <div role="alert" style={{ color: 'rgb(180,35,24)', fontSize: 13, marginTop: 10 }}>{problem}</div>}
             </div>
           ) : (
@@ -293,6 +322,22 @@ export function OwenAiPage({ focus = null }: { focus?: Focus | null } = {}) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** One way into a conversation on the empty page: a card to tap, not a small pill. */
+function StartCard({ title, hint, onClick, disabled }: {
+  title: string; hint: string; onClick: () => void; disabled: boolean
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}
+      className="hover:border-[rgb(178,204,255)] hover:shadow-md"
+      style={{ textAlign: 'left', background: '#fff', border: `1px solid ${LINE}`, borderRadius: 14,
+        padding: '14px 16px', boxShadow: '0 1px 2px rgba(16,24,40,0.05)',
+        transition: 'box-shadow 120ms, border-color 120ms', opacity: disabled ? 0.6 : 1 }}>
+      <div style={{ fontSize: 15, fontWeight: 600, color: INK }}>{title}</div>
+      <div style={{ fontSize: 13, color: MUTED, marginTop: 2, lineHeight: '18px' }}>{hint}</div>
+    </button>
   )
 }
 

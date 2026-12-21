@@ -28,7 +28,7 @@ export function AiAgentsPage({ user }: { user: Me }) {
   const active = tabs.some((t) => t.key === tab) ? tab : 'overview'
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100vh', overflow: 'hidden',
+    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100%', overflow: 'hidden',
       backgroundColor: PAGE_BG }}>
       <PageTabs title="AI Agents" label="AI Agents" active={agentId != null ? 'agents' : active}
         tabs={tabs.map((t) => ({ key: t.key, label: t.label,

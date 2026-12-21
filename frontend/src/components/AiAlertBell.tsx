@@ -85,7 +85,7 @@ export function AiAlertBell({ user }: { user: Me }) {
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="Alerts" style={{ position: 'absolute', top: 38, right: 0, width: 340,
+        <div role="dialog" className="phone-sheet" aria-label="Alerts" style={{ position: 'absolute', top: 38, right: 0, width: 340,
           maxWidth: 'calc(100vw - 32px)', background: '#fff', border: `1px solid ${LINE}`, borderRadius: 8,
           boxShadow: '0 12px 16px -4px rgba(16,24,40,0.08), 0 4px 6px -2px rgba(16,24,40,0.03)' }}>
           <div className="flex items-center" style={{ padding: '10px 14px', borderBottom: `1px solid ${LINE}` }}>

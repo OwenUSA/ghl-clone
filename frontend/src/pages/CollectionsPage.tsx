@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsPhone } from '../lib/viewport'
+import { PhoneBack, PhoneSegments } from '../components/PhoneBack'
 import { MicButton } from '../components/MicButton'
 import { useEffect, useRef, useState } from 'react'
 import { PageTabs } from '../components/PageTabs'
@@ -38,6 +40,8 @@ function Chip({ s }: { s: string }) {
 export function CollectionsPage({ user }: { user: Me }) {
   const allowed = canOpenAiAgents(user)
   const [show, setShow] = useState('open')
+  const phone = useIsPhone()
+  const [phonePane, setPhonePane] = useState<'list' | 'chat'>('list')
   const [selected, setSelected] = useState<number | null>(
     () => Number(new URLSearchParams(window.location.search).get('agreement')) || null)
   const [creating, setCreating] = useState(false)
@@ -45,11 +49,18 @@ export function CollectionsPage({ user }: { user: Me }) {
     enabled: allowed, refetchInterval: 60000 })
   if (!allowed) return null
   const s = list.data?.summary
+  // Phone (2026-12-21): Agreements | Assistant, and in Agreements the list OR one agreement.
+  const detailOpen = creating || selected != null
+  const showList = !phone || (phonePane === 'list' && !detailOpen)
+  const showDetail = !phone || (phonePane === 'list' && detailOpen)
+  const showChat = !phone || phonePane === 'chat'
+  const closeDetail = () => { setCreating(false); setSelected(null) }
   return (
-    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100vh', overflow: 'hidden', backgroundColor: PAGE_BG }}>
+    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100%', overflow: 'hidden', backgroundColor: PAGE_BG }}>
       <PageTabs title="Collections" label="Collections" active={show}
         tabs={FILTERS.map((f) => ({ key: f.key, label: f.label, onSelect: () => setShow(f.key) }))} />
-      <div style={{ padding: '8px 20px', fontSize: 13, color: MUTED, display: 'flex', gap: 18, flexWrap: 'wrap',
+      <div style={{ padding: phone ? '8px 12px' : '8px 20px', fontSize: 13, color: MUTED, display: 'flex',
+        gap: phone ? '6px 14px' : 18, flexWrap: 'wrap', alignItems: 'center',
         borderBottom: `1px solid ${LINE}`, background: '#fff', fontVariantNumeric: 'tabular-nums' }}>
         {s && <>
           <span>Overdue <strong style={{ color: s.overdue_cents ? RED : INK }}>{money(s.overdue_cents)}</strong></span>
@@ -57,10 +68,17 @@ export function CollectionsPage({ user }: { user: Me }) {
           <span>{s.open} open agreement{s.open === 1 ? '' : 's'} · {s.quoted} quoted, not agreed</span>
           {s.suggestions > 0 && <span style={{ color: BLUE }}>{s.suggestions} payment{s.suggestions === 1 ? '' : 's'} to confirm</span>}
         </>}
-        <button type="button" style={{ ...primary, marginLeft: 'auto' }} onClick={() => setCreating(true)}>New agreement</button>
+        <button type="button" style={{ ...primary, marginLeft: 'auto' }}
+          onClick={() => { setCreating(true); setPhonePane('list') }}>New agreement</button>
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) minmax(0, 1fr) minmax(280px, 360px)' }}>
-        <div style={{ overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 6, borderRight: `1px solid ${LINE}` }}>
+      {phone && (
+        <PhoneSegments value={phonePane} onChange={setPhonePane}
+          options={[{ key: 'list', label: 'Agreements' }, { key: 'chat', label: 'Assistant' }]} />
+      )}
+      <div style={phone ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }
+        : { flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) minmax(0, 1fr) minmax(280px, 360px)' }}>
+        {showList && <div style={{ overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 6,
+          borderRight: phone ? undefined : `1px solid ${LINE}`, ...(phone ? { flex: 1, minHeight: 0 } : {}) }}>
           {list.isLoading && <div style={{ color: MUTED, fontSize: 13 }}>Loading…</div>}
           {!list.isLoading && !list.data?.agreements.length && <div style={{ color: MUTED, fontSize: 13 }}>Nothing here.</div>}
           {list.data?.agreements.map((a) => (
@@ -77,13 +95,17 @@ export function CollectionsPage({ user }: { user: Me }) {
               </div>
             </button>
           ))}
-        </div>
-        <div style={{ overflowY: 'auto', padding: 16 }}>
+        </div>}
+        {showDetail && phone && <PhoneBack label="Agreements" onBack={closeDetail} />}
+        {showDetail && <div style={{ overflowY: 'auto', padding: phone ? 12 : 16, ...(phone ? { flex: 1, minHeight: 0 } : {}) }}>
           {creating ? <NewAgreement onDone={(id) => { setCreating(false); if (id) setSelected(id) }} />
             : selected != null ? <Detail id={selected} /> : <div style={{ color: MUTED, fontSize: 13 }}>
               Pick an agreement, or tell the assistant on the right what was agreed or paid.</div>}
-        </div>
-        <Chat onOpen={setSelected} />
+        </div>}
+        {showChat && <div style={phone ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }
+          : { display: 'contents' }} className={phone ? '[&>*]:!w-full [&>*]:!flex-1 [&>*]:!min-h-0 [&>*]:!border-l-0' : undefined}>
+          <Chat onOpen={(id) => { setSelected(id); setPhonePane('list') }} />
+        </div>}
       </div>
     </div>
   )

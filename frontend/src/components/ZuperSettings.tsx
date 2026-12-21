@@ -50,7 +50,7 @@ const cell: React.CSSProperties = {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-4" style={{ padding: '6px 0', fontSize: 14 }}>
-      <div style={{ width: 220, flexShrink: 0, color: MUTED }}>{label}</div>
+      <div className="max-md:!w-[40%] max-md:break-words" style={{ width: 220, flexShrink: 0, color: MUTED }}>{label}</div>
       <div className="min-w-0 flex-1" style={{ color: TEXT, overflowWrap: 'anywhere' }}>{children}</div>
     </div>
   )

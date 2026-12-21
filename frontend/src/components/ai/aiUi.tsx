@@ -134,7 +134,7 @@ export function Modal({ title, subtitle, onClose, children, footer, width = 560 
       style={{ backgroundColor: 'rgba(52,64,84,0.6)' }} onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}
         className="flex flex-col bg-white"
-        style={{ width, maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 32px)',
+        style={{ width, maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100dvh - 32px)',
           borderRadius: 8, boxShadow: '0 20px 24px -4px rgba(16,24,40,0.08)' }}>
         <div className="flex items-start" style={{ padding: '18px 16px 10px' }}>
           <div>

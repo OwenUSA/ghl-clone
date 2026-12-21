@@ -92,7 +92,7 @@ export function AddContactDialog({
       onClick={onClose}
     >
       <div onClick={(e) => e.stopPropagation()} className="bg-white"
-        style={{ width: 460, borderRadius: 8, padding: 20 }}>
+        style={{ width: 460, maxWidth: 'calc(100vw - 32px)', borderRadius: 8, padding: 20 }}>
         <div style={{ fontSize: 18, fontWeight: 600, color: 'rgb(16,24,40)' }}>Add Contact</div>
         {FIELDS.map(([k, label]) => (
           <div key={k} style={{ marginTop: 12 }}>

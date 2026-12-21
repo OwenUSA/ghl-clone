@@ -175,9 +175,9 @@ export function AssistantChat({ user, activeChatId, setActiveChatId, onOpenSugge
   let body: React.ReactNode
   if (empty) {
     body = (
-      <div className="flex flex-1 flex-col items-center justify-center" style={{ padding: '24px 16px',
+      <div className="flex flex-1 flex-col items-center justify-center max-md:!justify-start" style={{ padding: '24px 16px',
         overflowY: 'auto' }}>
-        <h1 style={{ fontFamily: SERIF, fontSize: 34, fontWeight: 400, color: INK,
+        <h1 className="max-md:!text-[26px]" style={{ fontFamily: SERIF, fontSize: 34, fontWeight: 400, color: INK,
           margin: '0 0 22px', textAlign: 'center' }}>{greeting(user.name)}</h1>
         <div style={{ width: '100%', maxWidth: 680 }}>
           {composer}

@@ -136,8 +136,8 @@ export function PipelineModal({ user, pipeline, otherNames, onClose, onSaved }: 
       style={{ backgroundColor: 'rgba(52,64,84,0.6)' }} onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={editing ? 'Edit pipeline' : 'Create pipeline'}
         onClick={(e) => e.stopPropagation()}
-        className="flex flex-col bg-white"
-        style={{ width: 680, maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 32px)',
+        className="phone-modal flex flex-col bg-white"
+        style={{ width: 680, maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100dvh - 32px)',
           borderRadius: 8, boxShadow: '0 20px 24px -4px rgba(16,24,40,0.08)' }}>
         <div className="flex items-center" style={{ padding: '18px 16px 10px' }}>
           <div style={{ fontSize: 16, fontWeight: 600, color: INK }}>
@@ -445,7 +445,7 @@ function DeleteStageDialog({ stage, draft, onCancel, onConfirm }: {
       style={{ backgroundColor: 'rgba(52,64,84,0.4)' }}
       onClick={(e) => { e.stopPropagation(); onCancel() }}>
       <div role="alertdialog" aria-label="Delete stage" onClick={(e) => e.stopPropagation()}
-        className="bg-white" style={{ width: 420, borderRadius: 8, padding: 20 }}>
+        className="bg-white" style={{ width: 420, maxWidth: 'calc(100vw - 32px)', borderRadius: 8, padding: 20 }}>
         <div style={{ fontSize: 16, fontWeight: 600, color: INK }}>Delete stage “{stage.name}”?</div>
         {holds ? (
           <>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useIsPhone } from '../lib/viewport'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CompanyCamSettings } from '../components/CompanyCamSettings'
 import { ZuperSettings } from '../components/ZuperSettings'
@@ -42,6 +43,7 @@ function status(t: ApiToken) {
  * /settings/custom-fields.
  */
 export function SettingsPage({ user }: { user: Me }) {
+  const phone = useIsPhone()
   const [section, setSection] = useState<SettingsSection>(
     () => sectionFromPath(window.location.pathname))
 
@@ -53,19 +55,21 @@ export function SettingsPage({ user }: { user: Me }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100vh', overflow: 'hidden' }}>
-      <div className="shrink-0" style={{ padding: '32px 32px 0' }}>
-        <div style={{ fontSize: 20, fontWeight: 600, color: INK }}>Settings</div>
-        <div style={{ fontSize: 14, color: MUTED, marginTop: 4 }}>
+    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100%', overflow: 'hidden' }}>
+      <div className="shrink-0" style={{ padding: phone ? '12px 12px 0' : '32px 32px 0' }}>
+        {!phone && <div style={{ fontSize: 20, fontWeight: 600, color: INK }}>Settings</div>}
+        <div style={{ fontSize: phone ? 13 : 14, color: MUTED, marginTop: phone ? 0 : 4 }}>
           {user.name} · {user.role}
         </div>
+        {/* On a phone the sections are one row that scrolls sideways (2026-12-21). */}
         <div role="tablist" aria-label="Settings sections" className="flex gap-6"
-          style={{ marginTop: 20, borderBottom: `1px solid ${LINE}` }}>
+          style={{ marginTop: phone ? 8 : 20, borderBottom: `1px solid ${LINE}`,
+            ...(phone ? { gap: 18, overflowX: 'auto', scrollbarWidth: 'none' } : {}) }}>
           {SETTINGS_SECTIONS.map((s) => (!ADMIN_SECTIONS.includes(s.key) || user.role === 'ADMIN') && (
             <button key={s.key} role="tab" aria-selected={section === s.key}
               onClick={() => choose(s.key)}
               style={{
-                height: 38, fontSize: 14, fontWeight: 500,
+                height: 38, fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap', flexShrink: 0,
                 color: section === s.key ? 'rgb(56,160,219)' : 'rgb(71,84,103)',
                 borderBottom: '2px solid ' + (section === s.key ? 'rgb(56,160,219)' : 'transparent'),
               }}>
@@ -127,7 +131,7 @@ function AccountSettings() {
   })
 
   return (
-    <div style={{ flex: 1, overflow: 'auto', padding: 32 }}>
+    <div style={{ flex: 1, overflow: 'auto', padding: 'clamp(12px, 4vw, 32px)' }}>
       <section style={{ maxWidth: 860 }}>
         <div style={{ fontSize: 16, fontWeight: 600, color: INK }}>API tokens</div>
         <div style={{ fontSize: 13, color: MUTED, marginTop: 4, lineHeight: 1.5 }}>
@@ -136,7 +140,7 @@ function AccountSettings() {
           does not change your password or sign you out.
         </div>
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+        <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
           <input
             placeholder="Token name, e.g. laptop-cli"
             value={name}
@@ -244,6 +248,7 @@ function AccountSettings() {
           </div>
         )}
 
+        <div className="phone-scroll-x">
         <table
           style={{
             width: '100%',
@@ -329,6 +334,7 @@ function AccountSettings() {
             )}
           </tbody>
         </table>
+        </div>
       </section>
 
       <PasswordPanel />
@@ -352,6 +358,7 @@ function PasswordPanel() {
 
   const field: React.CSSProperties = {
     width: 240,
+    maxWidth: '100%',
     height: 36,
     padding: '0 12px',
     border: `1px solid ${LINE}`,
@@ -366,7 +373,7 @@ function PasswordPanel() {
       <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>
         Changing it signs you out of every other browser. API tokens keep working.
       </div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 16, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: 8, marginTop: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         <input
           type="password"
           placeholder="Current password"

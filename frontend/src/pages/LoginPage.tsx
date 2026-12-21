@@ -54,7 +54,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        height: '100vh',
+        height: '100dvh',
         width: '100vw',
         background: 'rgb(249,250,251)',
       }}
@@ -62,7 +62,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
       <form
         onSubmit={submit}
         style={{
-          width: 360,
+          width: 360, maxWidth: 'calc(100vw - 32px)',
           padding: 32,
           background: 'white',
           border: '1px solid rgb(234,236,240)',

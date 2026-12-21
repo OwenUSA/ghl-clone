@@ -10,6 +10,7 @@ import { listContacts } from '../lib/api'
 import type { Me } from '../lib/auth'
 import { IconChevronDown } from '../components/Icon'
 import type { Focus } from '../lib/focus'
+import { useIsPhone } from '../lib/viewport'
 
 /**
  * Measured from captures/contacts/*__1440x900__top__*.json:
@@ -98,17 +99,19 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
     placeholderData: keepPreviousData,
   })
 
-  const columns = COLUMNS.filter((c) => !hidden.includes(c.key))
+  // A phone (2026-12-21) has room for one column: the name, with the phone and email under it.
+  const phone = useIsPhone()
+  const columns = COLUMNS.filter((c) => (phone ? c.key === 'name' : !hidden.includes(c.key)))
 
   return (
-    <div className="flex h-screen min-w-0 flex-1 flex-col" style={{ backgroundColor: 'rgb(249,250,251)' }}>
+    <div className="flex h-full min-w-0 flex-1 flex-col" style={{ backgroundColor: 'rgb(249,250,251)' }}>
       {/* tab row */}
       <PageTabs title="Contacts" label="Contacts views" active={TABS[0]}
         tabs={TABS.map((t) => ({ key: t, label: t }))} />
 
       {/* title + count */}
-      <div className="flex shrink-0 items-center gap-4 px-4" style={{ height: 60 }}>
-        <div style={{ fontSize: 20, fontWeight: 600, color: 'rgb(16,24,40)', lineHeight: '30px' }}>
+      <div className="flex shrink-0 items-center gap-4 px-4 max-md:!h-auto max-md:flex-wrap max-md:!gap-[8px] max-md:!px-[12px] max-md:!py-[10px]" style={{ height: 60 }}>
+        <div className="max-md:hidden" style={{ fontSize: 20, fontWeight: 600, color: 'rgb(16,24,40)', lineHeight: '30px' }}>
           Contacts
         </div>
         <div
@@ -124,7 +127,7 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
         >
           {data ? `${data.total} ${data.total === 1 ? 'Contact' : 'Contacts'}` : ' '}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 max-md:contents">
           <input
             value={q}
             onChange={(e) => {
@@ -132,7 +135,7 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
               setQ(e.target.value)
             }}
             placeholder="Search"
-            className="outline-none"
+            className="outline-none max-md:order-last max-md:!w-full"
             style={{
               height: 36,
               width: 240,
@@ -145,6 +148,7 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
           {/* Measured buttons. Import is out of v1 scope; Add Contact is real. */}
           <button
             disabled
+            className="max-md:!hidden"
             title="Contact import is not implemented in v1"
             style={{
               height: 36, padding: '0 10px', borderRadius: 6, fontSize: 13,
@@ -157,6 +161,7 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
           </button>
           <button
             onClick={() => setShowAdd(true)}
+            className="max-md:ml-auto"
             disabled={!canCreate}
             title={canCreate ? undefined : 'Your role cannot create contacts'}
             style={{
@@ -173,7 +178,7 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
       </div>
 
       {/* smart-list row — measured: "All" tab + "Add Smart List" */}
-      <div className="flex shrink-0 items-center gap-6 px-4" style={{ height: 44 }}>
+      <div className="flex shrink-0 items-center gap-6 px-4 max-md:hidden" style={{ height: 44 }}>
         <div className="flex items-center gap-2" style={{ paddingBottom: 6 }}>
           <IconList size={16} color="rgb(102,112,133)" />
           <span style={{ fontSize: 14, fontWeight: 400, color: 'rgb(102,112,133)' }}>
@@ -219,7 +224,7 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
         </button>
         <button
           onClick={() => setShowFields((s) => !s)}
-          className="ml-auto"
+          className="ml-auto max-md:!hidden"
           style={{
             fontSize: 14, fontWeight: 600, color: 'rgb(71,84,103)',
             display: 'flex', alignItems: 'center', gap: 6,
@@ -322,9 +327,11 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
       <div className="mx-4 mb-4 flex min-h-0 flex-1 gap-3">
       {/* table pane - THIS is what scrolls, not the document (measured) */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white"
-        style={{ borderRadius: 8, border: '1px solid rgb(234,236,240)' }}>
+        style={{ borderRadius: 8, border: '1px solid rgb(234,236,240)',
+          // One contact at a time on a phone: its panel takes the table's place.
+          ...(phone && openContact != null ? { display: 'none' } : {}) }}>
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full border-collapse" style={{ minWidth: 1000 }}>
+          <table className="w-full border-collapse" style={{ minWidth: phone ? 0 : 1000, tableLayout: phone ? 'fixed' : undefined }}>
             <thead>
               <tr>
                 <th style={{ width: 44 }} className="sticky top-0 z-10 bg-white">
@@ -402,7 +409,7 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
                         height: 52,
                         padding: '0 12px',
                         fontSize: 14,
-                        maxWidth: col.key === 'email' ? 162 : undefined,
+                        maxWidth: col.key === 'email' ? 162 : phone ? 0 : undefined,
                         borderBottom: '1px solid rgb(242,244,247)',
                       }}
                     >
@@ -424,6 +431,11 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
                           </div>
                           <span className="truncate" style={{ color: 'rgb(52,64,84)' }}>
                             {c.name}
+                            {phone && (
+                              <span className="block truncate" style={{ fontSize: 12, color: 'rgb(102,112,133)' }}>
+                                {[c.phone_display ?? c.phone, c.email].filter(Boolean).join(' · ')}
+                              </span>
+                            )}
                           </span>
                         </div>
                       ) : col.key === 'tags' ? (
@@ -548,12 +560,14 @@ export function ContactsPage({ user, focus }: { user: Me; focus?: Focus | null }
       }} />}
 
       {openContact != null && (
+        <div className={phone ? 'flex min-h-0 min-w-0 flex-1 [&>*]:!w-full' : 'contents'}>
         <ContactDetailsPanel
           contactId={openContact}
           user={user}
           onClose={() => setOpenContact(null)}
           onDeleted={() => setOpenContact(null)}
         />
+        </div>
       )}
       </div>
     </div>

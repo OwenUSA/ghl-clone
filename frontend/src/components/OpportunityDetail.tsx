@@ -381,7 +381,7 @@ export function OpportunityDetail({
         aria-modal="true"
         aria-label={o ? `Edit "${o.title}"` : 'Opportunity'}
         onClick={(e) => e.stopPropagation()}
-        className="flex flex-col bg-white"
+        className="phone-modal flex flex-col bg-white"
         style={{ width: 904, maxWidth: '96vw', height: 878, maxHeight: '94vh', borderRadius: 12,
           boxShadow: '0 20px 24px -4px rgba(16,24,40,0.08)' }}
       >
@@ -461,14 +461,14 @@ export function OpportunityDetail({
                 </div>
                 {/* Zuper v2: Send to Zuper, or "Managed in Zuper" once sent. */}
                 <ZuperSendLine opportunityId={o.id} zuper={o.zuper} />
-                <div style={{ fontSize: 14, color: MUTED, marginTop: 14, paddingBottom: 12,
+                <div className="phone-hide" style={{ fontSize: 14, color: MUTED, marginTop: 14, paddingBottom: 12,
                   borderBottom: '1px solid ' + DIVIDER }}>
                   Add and edit opportunity details, tasks, notes and appointments.
                 </div>
               </div>
 
               {/* ---- body ---- */}
-              <div className="flex min-h-0 flex-1" style={{ padding: '0 24px' }}>
+              <div className="flex min-h-0 flex-1 phone-modal-body" style={{ padding: '0 24px' }}>
                 <nav className="flex shrink-0 flex-col" aria-label="Opportunity sections"
                   style={{ width: 196, borderRight: '1px solid ' + DIVIDER, paddingTop: 12,
                     paddingRight: 12 }}>
@@ -910,7 +910,7 @@ export function OpportunityDetail({
               </div>
 
               {/* ---- footer ---- */}
-              <div className="flex items-end gap-3"
+              <div className="phone-stack flex items-end gap-3"
                 style={{ margin: '0 24px', padding: '16px 0 20px', borderTop: '1px solid ' + DIVIDER }}>
                 <div className="min-w-0 flex-1" style={{ fontSize: 12, lineHeight: '18px', color: BODY }}>
                   <div>Created by: <span style={{ color: PRIMARY }}>{o.created_by ?? '--'}</span></div>

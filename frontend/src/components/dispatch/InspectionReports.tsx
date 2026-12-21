@@ -29,7 +29,7 @@ export function InspectionReports({ isAdmin, openId }: { isAdmin: boolean; openI
     refetchInterval: 30000 })
   const rows = list.data?.reports ?? []
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 300px) 1fr', gap: 16,
+    <div className="max-md:![grid-template-columns:minmax(0,1fr)]" style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 300px) 1fr', gap: 16,
       alignItems: 'start' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ fontSize: 12, color: MUTED }}>Drafts are built when an inspection's

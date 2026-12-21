@@ -230,7 +230,7 @@ export function ManageSavedViews({ user, onClose }: { user: Me; onClose: () => v
       onClick={onClose}
     >
       <div onClick={(e) => e.stopPropagation()} className="bg-white"
-        style={{ width: 520, borderRadius: 8, padding: 20 }}>
+        style={{ width: 520, maxWidth: 'calc(100vw - 32px)', borderRadius: 8, padding: 20 }}>
         <div style={{ fontSize: 18, fontWeight: 600, color: 'rgb(16,24,40)' }}>
           Manage smart lists
         </div>
