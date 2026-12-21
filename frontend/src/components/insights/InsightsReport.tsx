@@ -100,7 +100,7 @@ export function InsightsReport() {
                 </div>))}
           </Section>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: 16, marginBottom: 20 }}>
             <div style={card}>
               <ChartTitle>Over the period</ChartTitle>

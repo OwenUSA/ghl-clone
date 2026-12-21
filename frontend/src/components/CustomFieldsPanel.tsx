@@ -379,9 +379,10 @@ export function CustomFieldsPanel({ user }: { user: Me }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && newGroup.trim() && canManage) addGroup.mutate()
             }}
-            style={{ ...input, width: 260, ...(canManage ? {} : { opacity: 0.5 }) }}
+            className="max-md:min-w-0" style={{ ...input, width: 260, ...(canManage ? {} : { opacity: 0.5 }) }}
           />
           <button
+            className="phone-nowrap"
             onClick={() => { setError(null); addGroup.mutate() }}
             disabled={!canManage || !newGroup.trim() || busy}
             title={canManage ? undefined : why}
@@ -397,7 +398,7 @@ export function CustomFieldsPanel({ user }: { user: Me }) {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4"
+      <div className="mt-4 grid gap-4 max-md:![grid-template-columns:minmax(0,1fr)]"
         style={{ gridTemplateColumns: 'minmax(260px, 340px) 1fr' }}>
         {/* ---- define a new question ---- */}
         <div className="bg-white" style={{

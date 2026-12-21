@@ -190,10 +190,10 @@ export function MyStaffPanel({ user }: { user: Me }) {
   )
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto" style={{ padding: '16px 32px 32px' }}>
+    <div className="min-h-0 flex-1 overflow-auto max-md:!px-[12px]" style={{ padding: '16px 32px 32px' }}>
       {/* Screenshot 42's proportions: the three controls share the right ~70% of the row. */}
-      <div className="flex items-center justify-end" style={{ marginBottom: 20, gap: 8 }}>
-        <div className="relative" style={{ flex: '0 1 354px', minWidth: 160 }}>
+      <div className="phone-wrap flex items-center justify-end" style={{ marginBottom: 20, gap: 8 }}>
+        <div className="relative max-md:!grow" style={{ flex: '0 1 354px', minWidth: 160 }}>
           <select aria-label="User Role" value={role}
             onChange={(e) => { setRole(e.target.value); setPage(1) }}
             style={{ width: '100%', height: 36, borderRadius: 4, border: `1px solid ${FIELD_LINE}`,
@@ -208,7 +208,7 @@ export function MyStaffPanel({ user }: { user: Me }) {
             <Chevron />
           </span>
         </div>
-        <label className="flex items-center gap-2" style={{ flex: '0 1 400px', minWidth: 180, height: 36,
+        <label className="flex items-center gap-2 max-md:order-first max-md:!basis-full" style={{ flex: '0 1 400px', minWidth: 180, height: 36,
           border: `1px solid ${FIELD_LINE}`, borderRadius: 4, padding: '0 10px', backgroundColor: '#fff' }}>
           <IconSearchSmall size={16} color={TEXT} />
           <input value={q} aria-label="Search staff" placeholder="name, email, phone, ids"
@@ -239,7 +239,7 @@ export function MyStaffPanel({ user }: { user: Me }) {
       )}
 
       <div className="bg-white" style={{ border: `1px solid ${LINE}`, borderRadius: 4 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Staff">
+        <div className="phone-scroll-x"><table className="phone-table" style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Staff">
           <thead>
             <tr>
               <th style={{ ...head, width: '22%' }}>Name</th>
@@ -270,7 +270,7 @@ export function MyStaffPanel({ user }: { user: Me }) {
               <tr><td colSpan={5} style={{ ...cell, color: MUTED, fontSize: 14 }}>Loading…</td></tr>
             )}
           </tbody>
-        </table>
+        </table></div>
         <div className="flex items-center" style={{ padding: '20px 28px', minHeight: 78 }}>
           <span style={{ fontSize: 14, color: TEXT }}>Page {current}</span>
           <div className="ml-auto flex items-center gap-3">
@@ -305,7 +305,7 @@ export function MyStaffPanel({ user }: { user: Me }) {
             sign in; deactivating one stops its token until it is reactivated.
           </div>
           <div className="bg-white" style={{ border: `1px solid ${LINE}`, borderRadius: 4, marginTop: 10 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Machine accounts">
+            <div className="phone-scroll-x"><table className="phone-table" style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Machine accounts">
               <tbody>
                 {machines.map((row) => (
                   <tr key={row.id} data-user-id={row.id}>
@@ -317,7 +317,7 @@ export function MyStaffPanel({ user }: { user: Me }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         </div>
       )}
@@ -327,7 +327,7 @@ export function MyStaffPanel({ user }: { user: Me }) {
           style={{ backgroundColor: 'rgba(52,64,84,0.6)' }} onClick={() => setConfirm(null)}>
           <div role="alertdialog" aria-modal="true" aria-label={`Deactivate ${confirm.name}`}
             onClick={(e) => e.stopPropagation()} className="bg-white"
-            style={{ width: 440, borderRadius: 8, padding: 20,
+            style={{ width: 440, maxWidth: 'calc(100vw - 32px)', borderRadius: 8, padding: 20,
               boxShadow: '0 20px 24px -4px rgba(16,24,40,0.08)' }}>
             <div style={{ fontSize: 16, fontWeight: 600, color: INK }}>Deactivate {confirm.name}?</div>
             <div style={{ fontSize: 14, color: TEXT, marginTop: 8, lineHeight: 1.5 }}>

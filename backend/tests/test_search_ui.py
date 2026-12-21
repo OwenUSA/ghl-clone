@@ -209,9 +209,10 @@ def test_the_search_row_keeps_its_measured_appearance():
     overlay it opens is ours. Turning it into a button must not restyle it."""
     source = read("components", "Sidebar.tsx")
     row = source.split("onClick={onOpenSearch}", 1)[1].split("</button>", 1)[0]
-    for measured in ("height: 32", "borderRadius: 6",
+    # The phone drawer (2026-12-21) gets a taller row; the desktop value is the second branch.
+    for measured in ("height: phone ? 40 : 32", "borderRadius: phone ? 8 : 6",
                      "backgroundColor: 'rgb(26,32,44)'",
-                     "color: 'rgb(152,162,179)'", "fontSize: 14", "ctrlK"):
+                     "color: 'rgb(152,162,179)'", "fontSize: phone ? 15 : 14", "ctrlK"):
         assert measured in row, "the search row lost %r" % measured
 
 

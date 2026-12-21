@@ -538,7 +538,8 @@ export function CardFace({
 }
 
 export const CARD_SURFACE = {
-  width: 230,
+  // 230 px measured; a phone's column is wider and the card fills it (index.css).
+  width: 'var(--opp-card-width, 230px)',
   borderRadius: 4,
   backgroundColor: '#fff',
   boxShadow: 'rgba(16, 24, 40, 0.1) 0px 1px 3px 0px',

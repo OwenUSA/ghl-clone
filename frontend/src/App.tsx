@@ -30,6 +30,7 @@ import { viewFromPath } from './lib/settingsSections'
 import type { Focus } from './lib/focus'
 import { registerOpenRecord } from './lib/openRecord'
 import { recordFromLocation, withoutRecordParam } from './lib/zuper'
+import { useIsPhone } from './lib/viewport'
 
 // Paths that used to mean something and still turn up in bookmarks and pasted
 // links. Launchpad was removed from the product on 2026-09-09 and Payments on
@@ -62,8 +63,21 @@ function initialView(): string {
   return viewFromPath(path) ?? DEFAULT_VIEW
 }
 
+// The phone top bar's title for each view (2026-12-21); the sidebar's own labels.
+const VIEW_TITLES: Record<string, string> = {
+  dashboard: 'Dashboard', conversations: 'Conversations', calendars: 'Calendars',
+  contacts: 'Contacts', opportunities: 'Opportunities', reporting: 'Reporting',
+  'ai-agents': 'AI Agents', dispatch: 'Dispatch', collections: 'Collections',
+  followups: 'Follow-ups', 'owen-ai': 'Owen AI', settings: 'Settings',
+}
+
 export default function App() {
-  const [active, setActive] = useState(initialView)
+  const [active, setActiveState] = useState(initialView)
+  // Phone layout (2026-12-21): the sidebar becomes a drawer behind the top bar's menu button,
+  // and choosing anything in it (or the palette opening a record) closes it.
+  const phone = useIsPhone()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const setActive = useCallback((v: string) => { setActiveState(v); setMenuOpen(false) }, [])
 
   // Leaving the view a deep link opened drops the link from the address bar, so a
   // reload after navigating elsewhere does not jump back to it.
@@ -84,9 +98,14 @@ export default function App() {
     seq.current += 1
     setActive(view)
     setFocus({ view, id, n: seq.current, ...(key ? { key } : {}) })
-  }, [])
+  }, [setActive])
   const focusFor = (view: string) => (focus?.view === view ? focus : null)
   useEffect(() => registerOpenRecord(openRecord), [openRecord])
+  // The headless screenshot checks switch pages through this; never in a production build.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    ;(window as unknown as { __ghlNavigate?: (v: string) => void }).__ghlNavigate = setActive
+  }, [setActive])
 
   // The "CRM Link" the Zuper sync writes into Zuper (2026-09-16): /opportunities?opportunity=<id>
   // and /contacts?contact=<id> open that record, through the palette's own path; so does
@@ -140,7 +159,7 @@ export default function App() {
   }, [qc])
 
   if (session.isLoading) {
-    return <div style={{ height: '100vh', width: '100vw' }} />
+    return <div style={{ height: '100dvh', width: '100vw' }} />
   }
 
   if (session.isError || !session.data) {
@@ -169,7 +188,7 @@ export default function App() {
   // top right, and it reads the one softphone rather than starting another.
   return (
     <SoftphoneProvider>
-    <div className="flex h-screen w-screen overflow-hidden">
+    <div className="flex w-screen flex-col overflow-hidden md:flex-row" style={{ height: '100dvh' }}>
       <Softphone />
       <StatusIndicator />
       <AiAlertBell user={user} />
@@ -181,12 +200,20 @@ export default function App() {
       <Sidebar
         active={view}
         onNavigate={setActive}
-        onOpenSearch={() => setSearchOpen(true)}
+        onOpenSearch={() => { setMenuOpen(false); setSearchOpen(true) }}
         user={user}
+        phone={phone}
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
       />
+      {phone && (
+        <PhoneTopBar title={VIEW_TITLES[view] ?? ''} onMenu={() => setMenuOpen(true)}
+          onSearch={() => setSearchOpen(true)} />
+      )}
       {searchOpen && (
         <SearchPalette onClose={() => setSearchOpen(false)} onOpen={openRecord} />
       )}
+      <main className="flex min-h-0 min-w-0 flex-1">
       {view === 'contacts' ? (
         <ContactsPage user={user} focus={focusFor('contacts')} />
       ) : view === 'conversations' ? (
@@ -228,7 +255,35 @@ export default function App() {
           ? <DashboardPage />
           : <OpportunitiesPage user={user} focus={null} onNavigate={setActive} />
       )}
+      </main>
     </div>
     </SoftphoneProvider>
+  )
+}
+
+/**
+ * The phone's top bar (2026-12-21): the menu button, the page's name and search. The status
+ * dot, the bell and a live AI call are fixed to the top right on every screen size
+ * (StatusIndicator, AiAlertBell, LiveAgentCall), so the bar leaves that corner free for them.
+ */
+function PhoneTopBar({ title, onMenu, onSearch }: { title: string; onMenu: () => void; onSearch: () => void }) {
+  return (
+    <header className="flex shrink-0 items-center bg-white"
+      style={{ height: 52, padding: '0 128px 0 4px', borderBottom: '1px solid rgb(234,236,240)' }}>
+      <button type="button" onClick={onMenu} aria-label="Open menu"
+        className="flex shrink-0 items-center justify-center"
+        style={{ width: 44, height: 44, borderRadius: 10, color: 'rgb(52,64,84)' }}>
+        <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+          strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <span className="truncate" style={{ fontSize: 17, fontWeight: 600, color: 'rgb(16,24,40)', marginLeft: 2 }}>
+        {title}</span>
+      <button type="button" onClick={onSearch} aria-label="Search"
+        className="ml-auto flex shrink-0 items-center justify-center"
+        style={{ width: 40, height: 40, borderRadius: 10, color: 'rgb(71,84,103)' }}>
+        <svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+          strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      </button>
+    </header>
   )
 }

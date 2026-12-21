@@ -119,7 +119,8 @@ function StageColumn({
     // 240px pitch measured from GHL's stage-collapse buttons.
     // Only the card list scrolls (vertically). Nesting another scroll container
     // around this gave every column its own horizontal scrollbar.
-    <div className="flex h-full shrink-0 flex-col" style={{ width: 240, paddingRight: 10 }}>
+    // On a phone (2026-12-21) a column is most of the screen and snaps into place as you swipe.
+    <div className="flex h-full shrink-0 snap-start flex-col max-md:!w-[82vw]" style={{ width: 240, paddingRight: 10 }}>
       <div
         className="shrink-0"
         data-color-mode={colorMode ?? 'none'}
@@ -382,7 +383,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
   }
 
   return (
-    <div className="flex h-screen min-w-0 flex-1 flex-col" style={{ backgroundColor: 'rgb(249,250,251)' }}>
+    <div className="flex h-full min-w-0 flex-1 flex-col" style={{ backgroundColor: 'rgb(249,250,251)' }}>
       <PageTabs title="Opportunities" label="Opportunities views" active={tab}
         // "Only assigned data" (2026-09-15): Forecast is not drawn at all — it is money
         // across other people's work, and /api/forecast refuses a restricted user.
@@ -394,7 +395,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
         }))} />
 
       {/* pipeline row */}
-      <div className="flex shrink-0 items-center gap-3 px-4" style={{
+      <div className="flex shrink-0 items-center gap-3 px-4 max-md:!h-auto max-md:flex-wrap max-md:!px-[12px] max-md:!py-[8px]" style={{
         height: 60,
         // Not on the Pipelines tab, which has its own header (refs/opps/02).
         display: tab === 'Pipelines' ? 'none' : undefined,
@@ -407,6 +408,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
           onNew={() => setCreatingPipeline(true)}
         />
         <div
+          className="max-md:whitespace-nowrap"
           style={{
             fontSize: 14,
             fontWeight: 500,
@@ -508,7 +510,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
           <button
             disabled
             title="Opportunity import is not implemented in v1"
-            className="flex items-center gap-1"
+            className="phone-hide flex items-center gap-1"
             style={{
               fontSize: 13, fontWeight: 500, color: 'rgb(0,78,235)',
               opacity: 0.5, cursor: 'not-allowed',
@@ -565,7 +567,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
       />
 
       {/* toolbar */}
-      <div className="flex shrink-0 items-center gap-2 px-4 pb-3">
+      <div className="flex shrink-0 items-center gap-2 px-4 pb-3 max-md:!px-[12px] max-md:!pb-[8px]">
         <IconFilter size={16} color="rgb(0,78,235)" />
         <select
           value={status}
@@ -588,6 +590,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search opportunities"
+          className="max-md:min-w-0 max-md:flex-1"
           style={{
             height: 34,
             width: 260,
@@ -601,7 +604,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
             Import / Add opportunity live in the pipeline row above (measured y=121). */}
         <button
           onClick={() => { setLayoutOnOpen(layout); setShowFields(true) }}
-          className="ml-auto flex items-center gap-2"
+          className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap"
           style={{ fontSize: 14, fontWeight: 600, color: 'rgb(71,84,103)' }}
         >
           Manage fields
@@ -659,7 +662,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
           onDragEnd={onDragEnd}
           onDragCancel={() => setDragged(null)}
         >
-          <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-4 pb-4">
+          <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-4 pb-4 max-md:snap-x max-md:snap-proximity max-md:!px-[12px] max-md:scroll-pl-[12px]">
             <div className="flex h-full">
               {pipeline?.stages.map((s, i) => (
                 <StageColumn
@@ -833,7 +836,7 @@ export function OpportunitiesPage({ user, focus, onNavigate }: {
           <div
             onClick={(e) => e.stopPropagation()}
             className="bg-white"
-            style={{ width: 520, borderRadius: 8, padding: 20 }}
+            style={{ width: 520, maxWidth: 'calc(100vw - 32px)', borderRadius: 8, padding: 20 }}
           >
             <div style={{ fontSize: 18, fontWeight: 600, color: 'rgb(16,24,40)' }}>
               Customize card

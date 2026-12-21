@@ -294,7 +294,7 @@ export function NewAppointmentDialog({
         onDoubleClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={editingBlock ? 'Blocked off time' : 'Book appointment'}
-        className="flex flex-col bg-white"
+        className="phone-modal flex flex-col bg-white"
         style={{ width: 'min(863px, 96vw)', height: 'min(738px, 94vh)', borderRadius: 8 }}
       >
         <div className="flex shrink-0 items-center justify-between"
@@ -328,7 +328,7 @@ export function NewAppointmentDialog({
             ))}
         </div>
 
-        <div className="flex min-h-0 flex-1" style={{ padding: '12px 24px 0' }}>
+        <div className="phone-modal-scroll flex min-h-0 flex-1" style={{ padding: '12px 24px 0' }}>
           {tab === 'appointment' ? (
             <>
               <div className="min-h-0 overflow-y-auto" style={{ flex: '0 0 55%', paddingRight: 16,
@@ -474,7 +474,7 @@ export function NewAppointmentDialog({
           </div>
         )}
 
-        <div className="flex shrink-0 items-center"
+        <div className="phone-wrap flex shrink-0 items-center gap-[10px]"
           style={{ marginTop: 12, padding: '16px 24px', borderTop: '1px solid ' + DIVIDER }}>
           {tab === 'appointment' && (
             <div className="flex items-center gap-12">
@@ -503,7 +503,7 @@ export function NewAppointmentDialog({
             </div>
           )}
 
-          <div className="ml-auto flex items-center gap-12">
+          <div className="phone-nowrap ml-auto flex items-center gap-12">
             {editingBlock && (confirmDelete ? (
               <>
                 <span style={{ fontSize: 13, color: DANGER }}>

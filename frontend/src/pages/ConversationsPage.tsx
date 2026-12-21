@@ -19,7 +19,7 @@ import {
 import {
   IconCalendar, IconChat, IconChevronDown, IconClock, IconCompose, IconEye, IconFilter,
   IconFunnel, IconInbox, IconMail, IconPaperclip, IconPhone, IconPlus, IconRetry, IconSearch,
-  IconSort, IconStar, IconStarFilled, IconTrash, IconUser, IconUsers,
+  IconChevronLeft, IconSort, IconStar, IconStarFilled, IconTrash, IconUser, IconUsers,
 } from '../components/Icon'
 import {
   ApiError, PANE, callThreadRinging, deleteThread, listConversations, listThreadEvents,
@@ -38,6 +38,7 @@ import { useCallLauncher } from '../lib/callLauncher'
 import { hasRecording } from '../lib/callPlayer'
 import { formatPhone } from '../lib/phone'
 import { useOurLine } from '../lib/useOurLine'
+import { useIsPhone } from '../lib/viewport'
 
 /**
  * Rebuilt from capture/spec.py geometry (captures/conversations, 1440x900).
@@ -531,6 +532,11 @@ export function ConversationsPage({ user, focus }: { user: Me; focus?: Focus | n
   // A row KEY ("c12" / "n3"), not an id: contact threads and number-only threads
   // share the list and their ids come from different tables.
   const [selected, setSelected] = useState<string | null>(null)
+  // Phone layout (2026-12-21): one pane at a time — the inbox, the open thread, or the
+  // contact panel — with Back in the thread's header. A desktop draws all three as measured.
+  const phone = useIsPhone()
+  const [pane, setPane] = useState<'list' | 'thread' | 'details'>('list')
+  useEffect(() => { setPane(selected ? 'thread' : 'list') }, [selected])
   const [draft, setDraft] = useState('')
   // Pictures attached to the message being typed (2026-09-16). Uploaded on pick so they can
   // be previewed and so a refusal arrives before the operator presses Send; see
@@ -1019,15 +1025,19 @@ export function ConversationsPage({ user, focus }: { user: Me; focus?: Focus | n
   const allChecked = (convs.data ?? []).length > 0 && checked.length === convs.data!.length
 
   return (
-    <div className="flex h-screen min-w-0 flex-1 flex-col" style={{ backgroundColor: 'rgb(249,250,251)' }}>
-      <PageTabs title="Conversations" label="Conversations views" active="Conversations"
-        tabs={['Conversations', 'Manual Actions', 'Snippets', 'Trigger Links', 'Analytics', 'Settings']
-          .map((t) => ({ key: t, label: t }))} />
+    <div className="flex h-full min-w-0 flex-1 flex-col" style={{ backgroundColor: 'rgb(249,250,251)' }}>
+      {(!phone || pane === 'list') && (
+        <PageTabs title="Conversations" label="Conversations views" active="Conversations"
+          tabs={['Conversations', 'Manual Actions', 'Snippets', 'Trigger Links', 'Analytics', 'Settings']
+            .map((t) => ({ key: t, label: t }))} />
+      )}
 
-      <div className="flex min-h-0 flex-1">
-        {/* icon rail — measured 36x36 buttons at x=232, 20x20 icons, 48px pitch */}
-        <div className="flex shrink-0 flex-col items-center gap-3 pt-3"
-          style={{ width: PANE.rail }}>
+      <div className={phone ? 'flex min-h-0 flex-1 flex-col' : 'flex min-h-0 flex-1'}>
+        {/* icon rail — measured 36x36 buttons at x=232, 20x20 icons, 48px pitch. On a phone it
+            is a row above the inbox, and only while the inbox is what is on screen. */}
+        <div className={phone ? 'flex shrink-0 flex-row items-center gap-2 px-2 py-2'
+          : 'flex shrink-0 flex-col items-center gap-3 pt-3'}
+          style={phone ? { display: pane === 'list' ? undefined : 'none', overflowX: 'auto' } : { width: PANE.rail }}>
           {RAIL.map((r) => {
             // Derived, never stored. The highlight is a statement about the
             // filter actually applied to the list beside it.
@@ -1055,10 +1065,12 @@ export function ConversationsPage({ user, focus }: { user: Me; focus?: Focus | n
           })}
         </div>
 
-        <div className="flex min-h-0 flex-1 gap-3 pb-3 pr-3">
+        <div className={phone ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 gap-3 pb-3 pr-3'}>
           {/* inbox list */}
           <div className="flex shrink-0 flex-col overflow-hidden bg-white"
-            style={{ width: PANE.list, borderRadius: 8, border: '1px solid rgb(234,236,240)' }}>
+            style={phone
+              ? { flex: 1, minWidth: 0, borderTop: '1px solid rgb(234,236,240)', display: pane === 'list' ? undefined : 'none' }
+              : { width: PANE.list, borderRadius: 8, border: '1px solid rgb(234,236,240)' }}>
             <div className="flex shrink-0 items-center px-3 pt-3">
               <div style={{ fontSize: 16, fontWeight: 600, color: 'rgb(16,24,40)' }}>
                 Team inbox
@@ -1182,7 +1194,7 @@ export function ConversationsPage({ user, focus }: { user: Me; focus?: Focus | n
                 return (
                   <div
                     key={c.key}
-                    onClick={() => setSelected(c.key)}
+                    onClick={() => { setSelected(c.key); setPane('thread') }}
                     className="cursor-pointer"
                     style={{
                       display: 'flex', gap: 8, padding: '10px 8px', marginTop: 6,
@@ -1260,9 +1272,16 @@ export function ConversationsPage({ user, focus }: { user: Me; focus?: Focus | n
 
           {/* thread */}
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white"
-            style={{ borderRadius: 8, border: '1px solid rgb(234,236,240)' }}>
-            <div className="flex shrink-0 items-center gap-2 px-4"
-              style={{ height: 56, borderBottom: '1px solid rgb(234,236,240)' }}>
+            style={phone ? { display: pane === 'thread' ? undefined : 'none' }
+              : { borderRadius: 8, border: '1px solid rgb(234,236,240)' }}>
+            <div className="flex shrink-0 items-center gap-2"
+              style={{ height: 56, borderBottom: '1px solid rgb(234,236,240)', padding: phone ? '0 8px 0 4px' : '0 4px' }}>
+              {phone && (
+                <button type="button" aria-label="Back to the inbox" onClick={() => setPane('list')}
+                  className="flex shrink-0 items-center justify-center" style={{ width: 40, height: 40, borderRadius: 10 }}>
+                  <IconChevronLeft size={22} color="rgb(52,64,84)" />
+                </button>
+              )}
               <div className="flex items-center justify-center shrink-0"
                 style={{
                   width: 28, height: 28, borderRadius: '50%',
@@ -1309,7 +1328,12 @@ export function ConversationsPage({ user, focus }: { user: Me; focus?: Focus | n
               )}
               </div>
               {/* five 24x24 icons at a 40px pitch — measured x=852..1036 */}
-              <div className="relative ml-auto flex items-center" style={{ gap: 16 }}>
+              <div className="relative ml-auto flex items-center" style={{ gap: phone ? 10 : 16 }}>
+                {phone && current && (
+                  <IconBtn title={isNumber ? 'Number details' : 'Contact details'} onClick={() => setPane('details')}>
+                    <IconUser size={22} color="rgb(71,84,103)" />
+                  </IconBtn>
+                )}
                 <IconBtn title="Filter messages" onClick={() => setShowFilter((s) => !s)}>
                   <span className="flex items-center">
                     <IconChat size={24} color="rgb(71,84,103)" />
@@ -1591,6 +1615,20 @@ export function ConversationsPage({ user, focus }: { user: Me; focus?: Focus | n
             </div>
           </div>
 
+          {/* On a phone the panel is its own full-width screen, with Back to the thread. */}
+          <div className={phone ? 'flex min-h-0 min-w-0 flex-1 flex-col [&>*:last-child]:!w-full [&>*:last-child]:!max-w-full [&>*:last-child]:!flex-1 [&>*:last-child]:!min-h-0'
+            : 'contents'}
+            style={phone && pane !== 'details' ? { display: 'none' } : undefined}>
+          {phone && (
+            <div className="flex shrink-0 items-center bg-white"
+              style={{ height: 48, padding: '0 4px', borderBottom: '1px solid rgb(234,236,240)' }}>
+              <button type="button" onClick={() => setPane('thread')} aria-label="Back to the conversation"
+                className="flex items-center" style={{ gap: 2, height: 40, padding: '0 8px 0 2px', fontSize: 15,
+                  fontWeight: 500, color: 'rgb(0,78,235)' }}>
+                <IconChevronLeft size={22} color="rgb(0,78,235)" />Conversation
+              </button>
+            </div>
+          )}
           {current && isNumber && (
             <NumberDetailsPanel row={current} user={user} onAdopted={onAdopted} />
           )}
@@ -1604,6 +1642,7 @@ export function ConversationsPage({ user, focus }: { user: Me; focus?: Focus | n
               onDeleted={() => setSelected(null)}
             />
           )}
+          </div>
           {composing && (
             <NewMessageDialog user={user} onClose={() => setComposing(false)}
               onSent={(r) => void onNewMessageSent(r)} />

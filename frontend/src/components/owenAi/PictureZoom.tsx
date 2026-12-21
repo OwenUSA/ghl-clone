@@ -33,7 +33,7 @@ export function PictureZoom({ src, label, onClose }: { src: string; label: strin
     <div role="dialog" aria-modal="true" aria-label={label} onClick={onClose}
       style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(16,24,40,0.85)', display: 'flex',
         flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 16, cursor: 'zoom-out' }}>
-      <img src={src} alt={label} style={{ maxWidth: '100%', maxHeight: 'calc(100vh - 80px)', borderRadius: 6,
+      <img src={src} alt={label} style={{ maxWidth: '100%', maxHeight: 'calc(100dvh - 80px)', borderRadius: 6,
         background: '#fff' }} />
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 10, color: '#fff', fontSize: 13 }}>
         <span>{label}</span>

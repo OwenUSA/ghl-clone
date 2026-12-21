@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsPhone } from '../lib/viewport'
+import { PhoneBack } from '../components/PhoneBack'
 import { useEffect, useState } from 'react'
 import { PageTabs } from '../components/PageTabs'
 import { BLUE, INK, LINE, PAGE_BG } from '../components/ai/aiUi'
@@ -38,6 +40,7 @@ function Chip({ r }: { r: { state: string; due: boolean; overdue: boolean } }) {
 export function FollowupsPage({ user, focus }: { user: Me; focus?: { id: number; n: number } | null }) {
   const allowed = canOpenAiAgents(user)
   const [show, setShow] = useState('due')
+  const phone = useIsPhone()
   const [mine, setMine] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const [creating, setCreating] = useState(false)
@@ -48,13 +51,16 @@ export function FollowupsPage({ user, focus }: { user: Me; focus?: { id: number;
     refetchInterval: 60000 })
   if (!allowed) return null
   const st = status.data
+  // Phone (2026-12-21): the list OR one follow-up, with Back.
+  const detailOpen = creating || selected != null
+  const closeDetail = () => { setCreating(false); setSelected(null) }
   return (
-    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100vh', overflow: 'hidden', backgroundColor: PAGE_BG }}>
+    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100%', overflow: 'hidden', backgroundColor: PAGE_BG }}>
       <PageTabs title="Follow-ups" label="Follow-ups" active={show}
         tabs={[...SHOWS, { key: 'sequences', label: 'Sequences' }].map((f) => ({ key: f.key, label: f.label,
           onSelect: () => { setShow(f.key); setCreating(false) } }))} />
-      <div style={{ padding: '8px 20px', fontSize: 13, color: MUTED, display: 'flex', gap: 18, flexWrap: 'wrap',
-        alignItems: 'center', borderBottom: `1px solid ${LINE}`, background: '#fff' }}>
+      <div style={{ padding: phone ? '8px 12px' : '8px 20px', fontSize: 13, color: MUTED, display: 'flex',
+        gap: phone ? '6px 14px' : 18, flexWrap: 'wrap', alignItems: 'center', borderBottom: `1px solid ${LINE}`, background: '#fff' }}>
         {st && <>
           <span style={{ color: st.running ? INK : RED }}>{st.sentence}</span>
           <span>Texts: <strong style={{ color: INK }}>{st.levels.send_text}</strong> · AI calls: <strong style={{ color: INK }}>{st.levels.place_calls}</strong></span>
@@ -69,8 +75,10 @@ export function FollowupsPage({ user, focus }: { user: Me; focus?: { id: number;
           onClick={() => { setCreating(true); if (show === 'sequences') setShow('open') }}>New follow-up</button>
       </div>
       {show === 'sequences' ? <Sequences admin={!!st?.is_admin} /> : (
-        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(280px, 380px) minmax(0, 1fr)' }}>
-          <div style={{ overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 6, borderRight: `1px solid ${LINE}` }}>
+        <div style={phone ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }
+          : { flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(280px, 380px) minmax(0, 1fr)' }}>
+          {(!phone || !detailOpen) && <div style={{ overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 6,
+            borderRight: phone ? undefined : `1px solid ${LINE}`, ...(phone ? { flex: 1, minHeight: 0 } : {}) }}>
             {list.isLoading && <div style={{ color: MUTED, fontSize: 13 }}>Loading…</div>}
             {list.error && <div role="alert" style={{ color: RED, fontSize: 13 }}>{(list.error as Error).message}</div>}
             {!list.isLoading && !list.data?.followups.length && <div style={{ color: MUTED, fontSize: 13 }}>
@@ -94,14 +102,15 @@ export function FollowupsPage({ user, focus }: { user: Me; focus?: { id: number;
                 </div>
               </button>
             ))}
-          </div>
-          <div style={{ overflowY: 'auto', padding: 16 }}>
+          </div>}
+          {phone && detailOpen && <PhoneBack label="Follow-ups" onBack={closeDetail} />}
+          {(!phone || detailOpen) && <div style={{ overflowY: 'auto', padding: phone ? 12 : 16, ...(phone ? { flex: 1, minHeight: 0 } : {}) }}>
             {creating ? <div style={{ ...card, maxWidth: 560 }}>
               <NewFollowupForm onDone={(id) => { setCreating(false); if (id) { setSelected(id); setShow('open') } }} />
             </div>
               : selected != null ? <Detail id={selected} />
                 : <div style={{ color: MUTED, fontSize: 13 }}>Pick a customer on the left, or start a new follow-up.</div>}
-          </div>
+          </div>}
         </div>
       )}
     </div>

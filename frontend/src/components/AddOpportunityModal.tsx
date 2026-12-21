@@ -227,7 +227,7 @@ export function AddOpportunityDialog({
           aria-modal="true"
           aria-label="Add new opportunity"
           onClick={(e) => e.stopPropagation()}
-          className="flex flex-col bg-white"
+          className="phone-modal flex flex-col bg-white"
           style={{ width: 904, maxWidth: '96vw', height: 878, maxHeight: '94vh', borderRadius: 12,
             boxShadow: '0 20px 24px -4px rgba(16,24,40,0.08)' }}
         >
@@ -253,7 +253,7 @@ export function AddOpportunityDialog({
           </div>
 
           {/* ---- body ---- */}
-          <div className="flex min-h-0 flex-1" style={{ padding: '0 24px' }}>
+          <div className="flex min-h-0 flex-1 phone-modal-body" style={{ padding: '0 24px' }}>
             <nav className="flex shrink-0 flex-col" aria-label="New opportunity sections"
               style={{ width: 196, borderRight: '1px solid ' + DIVIDER, paddingTop: 12,
                 paddingRight: 12 }}>

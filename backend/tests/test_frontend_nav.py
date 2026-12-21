@@ -150,10 +150,11 @@ def test_ai_agents_is_a_real_row_gated_by_the_access_rule():
     TECH or a user with "Only assigned data" on gets no row at all, not a dimmed one."""
     source = _sidebar()
     nav = source.split("<nav", 1)[1].split("</nav>", 1)[0]
-    block = nav.split("{canOpenAiAgents(user) && (", 1)
-    assert len(block) == 2, "the AI Agents row is not gated by canOpenAiAgents"
-    row = block[1].split("\n        )}", 1)[0]
-    assert "onNavigate('ai-agents')" in row and "AI Agents" in row
+    # Since 2026-12-21 each row is the shared `row(key, label, Icon)` (NavRow), which calls
+    # onNavigate(key); the gate in front of it is what this pins.
+    assert "{canOpenAiAgents(user) && row('ai-agents', 'AI Agents', IconSparkle)}" in nav, (
+        "the AI Agents row is not gated by canOpenAiAgents")
+    assert "onClick={() => onNavigate(key)}" in source
     assert nav.index("canOpenAiAgents(user)") < nav.index("SECONDARY.map("), (
         "AI Agents is no longer the first row after the divider")
     assert "from '../lib/aiAgents'" in source

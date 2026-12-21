@@ -35,7 +35,8 @@ export function ThreadList({ threads, loading, error, activeId, onOpen, onToday,
   const kids = subChats(threads)
   const badge = alertsBadge(openCounts)
   return (
-    <aside aria-label="Owen AI conversations" style={{ width: 260, flexShrink: 0, background: SIDEBAR_BG,
+    <aside aria-label="Owen AI conversations" style={{ width: narrow ? 'min(320px, 88%)' : 260, flexShrink: 0,
+      background: SIDEBAR_BG,
       borderRight: `1px solid ${LINE}`, display: 'flex', flexDirection: 'column', minHeight: 0,
       ...(narrow ? { position: 'absolute', top: 0, bottom: 0, left: 0, zIndex: 20,
         boxShadow: '4px 0 20px rgba(16,24,40,0.12)' } : {}) }}>
@@ -139,12 +140,14 @@ export function ThreadList({ threads, loading, error, activeId, onOpen, onToday,
                   <button type="button" onClick={() => onOpen(t.id)} title={t.title}
                     aria-current={active ? 'true' : undefined}
                     className={active ? '' : 'hover:bg-[rgb(234,236,240)]'}
-                    style={{ width: '100%', textAlign: 'left', borderRadius: 8, padding: '7px 30px 7px 10px',
+                    style={{ width: '100%', textAlign: 'left', borderRadius: 8,
+                      padding: narrow ? '11px 38px 11px 10px' : '7px 30px 7px 10px',
                       background: active ? 'rgb(228,231,236)' : 'transparent', display: 'flex',
                       alignItems: 'center', gap: 6 }}>
                     {t.busy && <span className="owen-ai-pulse" aria-label="Working" title="Owen AI is working"
                       style={{ width: 7, height: 7, borderRadius: 4, background: BLUE, flexShrink: 0 }} />}
-                    <span style={{ fontSize: sub ? 12 : 13, color: sub ? MUTED : INK, fontWeight: active ? 500 : 400,
+                    <span style={{ fontSize: narrow ? (sub ? 13 : 15) : (sub ? 12 : 13), color: sub ? MUTED : INK,
+                      fontWeight: active ? 500 : 400,
                       minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {t.title || 'New chat'}</span>
                     {n > 0 && <span title={`${n} sub-chats`} style={{ fontSize: 11, color: MUTED, flexShrink: 0 }}>
@@ -152,8 +155,9 @@ export function ThreadList({ threads, loading, error, activeId, onOpen, onToday,
                   </button>
                   <button type="button" aria-label={`Archive ${t.title}`} title="Archive"
                     onClick={(e) => { e.stopPropagation(); onArchive(t.id) }}
-                    className={active ? '' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}
-                    style={{ position: 'absolute', right: 4, top: 5, width: 24, height: 24, borderRadius: 6,
+                    className={active || narrow ? '' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}
+                    style={{ position: 'absolute', right: 4, top: narrow ? 5 : 5, width: narrow ? 34 : 24,
+                      height: narrow ? 34 : 24, borderRadius: 6,
                       color: MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}
                       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -50,9 +50,9 @@ export function ChangePasswordScreen({ user, onChanged }: { user: Me; onChanged:
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center',
-      height: '100vh', width: '100vw', background: 'rgb(249,250,251)' }}>
+      height: '100dvh', width: '100vw', background: 'rgb(249,250,251)' }}>
       <form onSubmit={submit} aria-label="Choose a new password"
-        style={{ width: 380, padding: 32, background: 'white',
+        style={{ width: 380, maxWidth: 'calc(100vw - 32px)', padding: 32, background: 'white',
           border: '1px solid rgb(234,236,240)', borderRadius: 12 }}>
         <div style={{ fontSize: 20, fontWeight: 600, color: 'rgb(16,24,40)' }}>
           Choose a new password

@@ -33,3 +33,49 @@ body {
 }
 .ghl-live-pulse { animation: ghl-live-pulse 2s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ghl-live-pulse { animation: none; } }
+
+/* Phone layout (2026-12-21, lib/viewport.ts PHONE_QUERY). Most of the app is styled inline, so
+   the few rules that must hold on EVERY screen of a phone live here. */
+@media (max-width: 767px) {
+  :root { --opp-card-width: 100%; }
+  body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  /* iOS zooms the page into any field under 16px and never zooms back out. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea { font-size: 16px !important; }
+  /* A modal or popover never wider than the screen, whatever width it asked for. */
+  [role="dialog"] { max-width: calc(100vw - 16px) !important; }
+  /* Wide tables scroll sideways inside their own box instead of pushing the page. */
+  .phone-scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* Opt-in helpers for the pages: stack a row, hide a desktop-only control. */
+  .phone-stack { flex-direction: column !important; align-items: stretch !important; }
+  .phone-hide { display: none !important; }
+  .phone-wrap { flex-wrap: wrap !important; height: auto !important; }
+  .phone-nowrap { white-space: nowrap !important; flex-shrink: 0 !important; }
+  .phone-table { min-width: 720px; }
+
+  /* The big two-column windows (opportunity, new opportunity, book appointment): a sheet
+     under the top bar, one column, with the section list as a row that scrolls sideways. */
+  .phone-modal {
+    position: fixed !important; top: 56px !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+    width: auto !important; max-width: none !important; height: auto !important; max-height: none !important;
+    border-radius: 16px 16px 0 0 !important; overflow: hidden;
+  }
+  .phone-modal > * { padding-left: 16px !important; padding-right: 16px !important; margin-left: 0 !important; margin-right: 0 !important; }
+  .phone-modal-body { flex-direction: column !important; }
+  .phone-modal-body > nav { width: 100% !important; border-right: 0 !important; padding: 8px 0 0 !important; }
+  .phone-modal-body > nav > div { display: flex; flex: none; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .phone-modal-body > nav > div > button { width: auto !important; flex-shrink: 0; padding: 8px 12px !important; }
+  .phone-modal-body > nav > button { display: none !important; }
+  .phone-modal-body > nav + div { padding: 12px 0 16px !important; }
+  .phone-modal-scroll { display: block !important; overflow-y: auto; }
+  .phone-modal-scroll > div { padding-right: 0 !important; border-right: 0 !important; overflow: visible !important; }
+  .phone-modal .grid-cols-2, [role="dialog"] .grid-cols-2 { grid-template-columns: minmax(0, 1fr) !important; }
+  .phone-full { width: 100% !important; max-width: 100% !important; }
+  /* A dropdown from the top-right icons (the bell, the status dot) opens as a sheet under the
+     top bar, the full width of the screen, rather than hanging off a 32 px icon. */
+  .phone-sheet {
+    position: fixed !important; top: 56px !important; left: 8px !important; right: 8px !important;
+    width: auto !important; max-width: none !important; max-height: calc(100dvh - 72px); overflow-y: auto;
+  }
+}

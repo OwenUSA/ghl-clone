@@ -97,10 +97,10 @@ export function DispatchPage({ user }: { user: Me }) {
   const shown = (items.data?.items ?? []).filter((i) => tab !== URGENT || i.urgent)
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100vh', overflow: 'hidden',
+    <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100%', overflow: 'hidden',
       backgroundColor: PAGE_BG }}>
       <PageTabs title="Dispatch" label="Dispatch queues" active={tab} tabs={tabs} />
-      <div style={{ padding: '10px 24px', fontSize: 12, color: MUTED, display: 'flex', gap: 16,
+      <div className="max-md:!gap-x-[12px] max-md:!gap-y-[2px] max-md:!px-[12px] max-md:!py-[8px]" style={{ padding: '10px 24px', fontSize: 12, color: MUTED, display: 'flex', gap: 16,
         borderBottom: `1px solid ${LINE}`, background: '#fff', flexWrap: 'wrap' }}>
         {s && !s.enabled && <span style={{ color: RED }}>
           Dispatch is switched off on this server (DISPATCH_ENABLED) — nothing is being read.</span>}
@@ -113,14 +113,14 @@ export function DispatchPage({ user }: { user: Me }) {
         {fu.data && <button type="button" onClick={() => openRecord('followups', 0)}
           style={{ color: fu.data.due ? 'rgb(181,71,8)' : MUTED, textDecoration: 'underline' }}>
           Follow-ups: {fu.data.due} call{fu.data.due === 1 ? '' : 's'} to make · {fu.data.open} open</button>}
-        {s && <span className="ml-auto">Last 30 days: {s.accuracy_30d.done} done ·{' '}
+        {s && <span className="phone-hide ml-auto">Last 30 days: {s.accuracy_30d.done} done ·{' '}
           {s.accuracy_30d.wrong} marked wrong</span>}
       </div>
       {tab === ASK ? (
         <AssistantChat user={user} activeChatId={activeChatId} setActiveChatId={setActiveChatId}
           onOpenSuggestions={() => setTab(SUGGESTIONS)} />
       ) : (
-      <div style={{ overflowY: 'auto', padding: '16px 24px', flex: 1 }}>
+      <div className="max-md:!px-[12px]" style={{ overflowY: 'auto', padding: '16px 24px', flex: 1 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 980 }}>
           {tab === REPORTS ? <InspectionReports isAdmin={isAiAdmin(user)} openId={openReport} />
             : tab === CHECK ? <ZuperCheck />
@@ -448,7 +448,8 @@ function SettingsTab({ admin }: { admin: boolean }) {
           The three slots go to the technician who prefers that kind of visit first, next to
           what he already has that day. The days a technician works or is off (and Owen's
           on-call days) are told in Owen AI's chat; they show here and every plan uses them.</div>
-        <table style={{ fontSize: 13, borderCollapse: 'collapse', width: '100%' }}>
+        <div className="phone-scroll-x">
+        <table className="phone-table" style={{ fontSize: 13, borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr style={{ color: MUTED, textAlign: 'left' }}>
             <th>Technician</th><th>Prefers</th><th>Days</th><th>From</th><th>To</th><th>Max/day</th>
             <th>Does</th><th>Days told in chat</th></tr></thead>
@@ -477,6 +478,7 @@ function SettingsTab({ admin }: { admin: boolean }) {
             ))}
           </tbody>
         </table>
+        </div>
         {admin && techs && (
           <button type="button" disabled={save.isPending}
             onClick={() => save.mutate({ technicians: forPageSave(techs) },

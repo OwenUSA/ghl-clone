@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { isPhoneNow, useIsPhone } from '../lib/viewport'
 import { IconChevronDown, IconPlus, IconSettings } from '../components/Icon'
 import { LOCK_REASON, visitLocked } from '../lib/zuper'
 import { AppointmentDetailDialog } from '../components/AppointmentDetailDialog'
@@ -75,10 +76,13 @@ const chipTime = (a: { starts_at: string; ends_at: string }, cell: Date) =>
     : 'until ' + fmtChipTime(new Date(a.ends_at))
 
 export function CalendarsPage({ user }: { user: Me }) {
-  const [view, setView] = useState<CalendarView>('Week view')
+  // A phone (2026-12-21) opens on one day with the Manage view panel closed: a week of seven
+  // columns is unreadable at 390 px, and the panel would cover the whole calendar.
+  const phone = useIsPhone()
+  const [view, setView] = useState<CalendarView>(() => (isPhoneNow() ? 'Day view' : 'Week view'))
   const [anchor, setAnchor] = useState(() => new Date())
   const [kind, setKind] = useState<'all' | 'appointments' | 'blocked'>('all')
-  const [showPanel, setShowPanel] = useState(true)
+  const [showPanel, setShowPanel] = useState(() => !isPhoneNow())
   const [tab, setTab] = useState<'calendar' | 'list'>('calendar')
   const [selectedUsers, setSelectedUsers] = useState<number[]>([])
   const [selectedCals, setSelectedCals] = useState<number[]>([])
@@ -215,8 +219,12 @@ export function CalendarsPage({ user }: { user: Me }) {
     book(slotAt(d, (e.clientY - box.top) / hourPx))
   }
 
+  const wideWeek = phone && dayList.length > 1
+  const hourRail: React.CSSProperties = wideWeek
+    ? { position: 'sticky', left: 0, zIndex: 3, flexShrink: 0, backgroundColor: '#fff' } : {}
+
   return (
-    <div className="flex h-screen min-w-0 flex-1 flex-col" style={{ backgroundColor: 'rgb(249,250,251)' }}>
+    <div className="flex h-full min-w-0 flex-1 flex-col" style={{ backgroundColor: 'rgb(249,250,251)' }}>
       <PageTabs title="Calendars" label="Calendars views" active={tab}
         tabs={[
           ...([['calendar', 'Calendar view'], ['list', 'Appointment list view']] as const).map(
@@ -225,7 +233,8 @@ export function CalendarsPage({ user }: { user: Me }) {
         ]} />
 
       {/* toolbar */}
-      <div className="flex shrink-0 items-center gap-2 px-4" style={{ height: 60 }}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4"
+        style={phone ? { padding: '8px 8px' } : { height: 60 }}>
         <button
           onClick={() => setAnchor(new Date())}
           style={{
@@ -238,13 +247,16 @@ export function CalendarsPage({ user }: { user: Me }) {
         </button>
         <div
           className="flex items-center"
-          style={{ border: '1px solid rgb(234,236,240)', borderRadius: 6, backgroundColor: '#fff' }}
+          style={{ border: '1px solid rgb(234,236,240)', borderRadius: 6, backgroundColor: '#fff',
+            // Its own first row on a phone, so the day and both arrows are always readable.
+            ...(phone ? { flex: '1 0 100%', order: -1 } : {}) }}
         >
-          <button onClick={() => shift(-1)} aria-label="Previous" style={{ padding: '0 10px', height: 36 }}>‹</button>
-          <div style={{ minWidth: 200, textAlign: 'center', fontSize: 14, fontWeight: 600, color: 'rgb(52,64,84)' }}>
+          <button onClick={() => shift(-1)} aria-label="Previous" style={{ padding: phone ? '0 18px' : '0 10px', height: phone ? 40 : 36 }}>‹</button>
+          <div style={{ minWidth: phone ? 0 : 200, flex: phone ? 1 : undefined, textAlign: 'center', fontSize: 14,
+            fontWeight: 600, color: 'rgb(52,64,84)', whiteSpace: 'nowrap' }}>
             {rangeLabel(view, anchor)}
           </div>
-          <button onClick={() => shift(1)} aria-label="Next" style={{ padding: '0 10px', height: 36 }}>›</button>
+          <button onClick={() => shift(1)} aria-label="Next" style={{ padding: phone ? '0 18px' : '0 10px', height: phone ? 40 : 36 }}>›</button>
         </div>
         <select
           value={view}
@@ -259,6 +271,7 @@ export function CalendarsPage({ user }: { user: Me }) {
         </select>
 
         <select
+          className="phone-hide"
           title="Event type filter (measured in GHL as 'Meetings')"
           style={{
             height: 36, borderRadius: 6, border: '1px solid rgb(234,236,240)',
@@ -280,7 +293,7 @@ export function CalendarsPage({ user }: { user: Me }) {
             }}
           >
             <IconSettings size={16} color="rgb(0,78,235)" />
-            Manage view
+            {phone ? 'Filters' : 'Manage view'}
           </button>
           {/* Same dialog as a double-click on an empty slot, prefilled with a
               day that is actually on screen. Disabled for a TECH, with a title
@@ -364,10 +377,12 @@ export function CalendarsPage({ user }: { user: Me }) {
               onOpen={open}
             />
           ) : (
-            <>
+            // A week on a phone (2026-12-21) keeps readable days and scrolls sideways.
+            <div className={wideWeek ? 'min-h-0 flex-1 overflow-x-auto' : 'contents'}>
+            <div className={wideWeek ? 'flex h-full flex-col' : 'contents'} style={wideWeek ? { width: 60 + dayList.length * 120 } : undefined}>
               {/* day header */}
               <div className="flex shrink-0" style={{ borderBottom: '1px solid rgb(234,236,240)' }}>
-                <div style={{ width: 60, fontSize: 11, color: 'rgb(152,162,179)', padding: '8px 4px' }}>
+                <div style={{ width: 60, fontSize: 11, color: 'rgb(152,162,179)', padding: '8px 4px', ...hourRail }}>
                   GMT{-new Date().getTimezoneOffset() / 60}
                 </div>
                 {dayList.map((d) => {
@@ -388,7 +403,7 @@ export function CalendarsPage({ user }: { user: Me }) {
               {/* hour grid - this pane scrolls, not the document */}
               <div ref={hourPane} data-hour-pane className="relative min-h-0 flex-1 overflow-y-auto">
                 <div className="flex">
-                  <div style={{ width: 60 }}>
+                  <div style={{ width: 60, ...hourRail }}>
                     {HOURS.map((h) => (
                       <div key={h} style={{ height: hourPx, fontSize: 11, color: 'rgb(152,162,179)', padding: '2px 6px' }}>
                         {fmtHour(h)}
@@ -444,14 +459,16 @@ export function CalendarsPage({ user }: { user: Me }) {
                   ))}
                 </div>
               </div>
-            </>
+            </div>
+            </div>
           )}
         </div>
 
         {/* Manage view panel */}
         {showPanel && (
-          <div className="w-[300px] shrink-0 overflow-y-auto bg-white"
-            style={{ borderRadius: 8, border: '1px solid rgb(234,236,240)', padding: 16 }}>
+          <div className={'w-[300px] shrink-0 overflow-y-auto bg-white' + (phone ? ' phone-sheet' : '')}
+            style={{ borderRadius: 8, border: '1px solid rgb(234,236,240)', padding: 16,
+              ...(phone ? { zIndex: 75, boxShadow: '0 20px 40px rgba(16,24,40,0.18)' } : {}) }}>
             <div className="flex items-center justify-between">
               <div style={{ fontSize: 16, fontWeight: 600, color: 'rgb(16,24,40)' }}>Manage view</div>
               <button onClick={() => setShowPanel(false)} aria-label="Close">✕</button>

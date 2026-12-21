@@ -263,6 +263,7 @@ export function StatusIndicator() {
       {open && (
         <div
           id="ghl-status-card"
+          className="phone-sheet"
           role="dialog"
           aria-label="Connection status"
           style={{

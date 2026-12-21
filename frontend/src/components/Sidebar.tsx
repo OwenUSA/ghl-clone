@@ -51,12 +51,20 @@ export function Sidebar({
   onNavigate,
   onOpenSearch,
   user,
+  phone = false,
+  open = false,
+  onClose,
 }: {
   active: string
   onNavigate: (key: string) => void
   /** Opens the ctrl+K palette. The row used to be an inert <div>. */
   onOpenSearch: () => void
   user?: { name: string; role: string; only_assigned_data?: boolean | null }
+  /** Phone layout (2026-12-21): the sidebar is a drawer over the page, opened from the top bar.
+      On a desktop it is the measured 224 px column and none of this applies. */
+  phone?: boolean
+  open?: boolean
+  onClose?: () => void
 }) {
   // "Only assigned data" (2026-09-15): Dashboard and Reporting are not drawn at all for
   // a restricted user — they show money and other people's work, and the API refuses.
@@ -64,37 +72,64 @@ export function Sidebar({
   // Owen AI (2026-11-02): only when GET /api/owen-ai/status succeeds — a 404 (anyone but the
   // owner) hides the row. Same cached query as App.tsx's view gate.
   const owenAi = useOwenAiStatus({ enabled: !!user })
-  return (
+  const row = (key: string, label: string, Icon: IconCmp) => (
+    <NavRow key={key} label={label} Icon={Icon} active={active === key} phone={phone}
+      onClick={() => onNavigate(key)} />
+  )
+
+  const aside = (
     <aside
       className="relative flex flex-col shrink-0"
-      style={{ width: 224, height: '100vh', backgroundColor: 'rgb(45,55,72)' }}
+      aria-label="Main menu"
+      style={{
+        width: phone ? 'min(288px, 86vw)' : 224,
+        height: phone ? '100dvh' : '100vh',
+        backgroundColor: 'rgb(45,55,72)',
+        ...(phone ? {
+          position: 'fixed', top: 0, left: 0, zIndex: 85,
+          paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)',
+          transform: open ? 'translateX(0)' : 'translateX(-100%)',
+          transition: 'transform 200ms ease, visibility 200ms',
+          boxShadow: open ? '8px 0 32px rgba(16,24,40,0.28)' : 'none',
+          visibility: open ? 'visible' : 'hidden',
+        } : {}),
+      }}
     >
-      <div className="flex items-center gap-2 px-4 pt-6 pb-2">
+      <div className="flex items-center gap-2 px-4 pt-6 pb-2" style={phone ? { paddingTop: 16 } : undefined}>
         <div
           className="flex items-center justify-center shrink-0"
           style={{
-            width: 28,
-            height: 28,
-            borderRadius: 6,
+            width: phone ? 36 : 28,
+            height: phone ? 36 : 28,
+            borderRadius: phone ? 8 : 6,
             backgroundColor: 'rgb(26,32,44)',
           }}
         >
           <span style={{ color: '#fff', fontSize: 12, fontWeight: 600 }}>DT</span>
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div
             className="truncate"
-            style={{ color: '#fff', fontSize: 12, fontWeight: 500, lineHeight: '16px' }}
+            style={{ color: '#fff', fontSize: phone ? 14 : 12, fontWeight: phone ? 600 : 500,
+              lineHeight: phone ? '18px' : '16px' }}
           >
             Dream Team Roofing
           </div>
           <div
             className="truncate"
-            style={{ color: '#fff', fontSize: 12, fontWeight: 400, lineHeight: '16px' }}
+            style={{ color: phone ? 'rgb(152,162,179)' : '#fff', fontSize: 12, fontWeight: 400, lineHeight: '16px' }}
           >
             Bradenton, FL
           </div>
         </div>
+        {phone && (
+          <button type="button" onClick={onClose} aria-label="Close menu"
+            className="flex shrink-0 items-center justify-center"
+            style={{ width: 40, height: 40, borderRadius: 10, color: 'rgb(208,213,221)' }}>
+            <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+              strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        )}
       </div>
 
       {/* A <button>, not the <div> this used to be. Every measured value on the
@@ -107,166 +142,54 @@ export function Sidebar({
           aria-label="Search"
           className="flex w-full items-center gap-2 px-2 text-left"
           style={{
-            height: 32,
-            borderRadius: 6,
+            height: phone ? 40 : 32,
+            borderRadius: phone ? 8 : 6,
             backgroundColor: 'rgb(26,32,44)',
             color: 'rgb(152,162,179)',
-            fontSize: 14,
+            fontSize: phone ? 15 : 14,
             border: 'none',
             cursor: 'pointer',
           }}
         >
           <IconSearch size={16} color="rgb(152,162,179)" />
           <span className="flex-1">Search</span>
-          {/* measured: GHL shows a "ctrlK" hint badge inside the search row */}
-          <span style={{
-            fontSize: 11, color: 'rgb(152,162,179)',
-            backgroundColor: 'rgb(45,55,72)', borderRadius: 4, padding: '1px 5px',
-          }}>ctrlK</span>
+          {/* measured: GHL shows a "ctrlK" hint badge inside the search row; a phone has no keyboard */}
+          {!phone && (
+            <span style={{
+              fontSize: 11, color: 'rgb(152,162,179)',
+              backgroundColor: 'rgb(45,55,72)', borderRadius: 4, padding: '1px 5px',
+            }}>ctrlK</span>
+          )}
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-0 pt-2">
-        {PRIMARY.filter((item) => shown.includes(item.key)).map((item) => {
-          const isActive = item.key === active
-          return (
-            <button
-              key={item.key}
-              onClick={() => onNavigate(item.key)}
-              className="flex w-full items-center gap-3 text-left"
-              style={{
-                height: 36,
-                borderRadius: 6,
-                paddingTop: 8,
-                paddingBottom: 8,
-                paddingLeft: 16,
-                paddingRight: 16,
-                color: '#fff',
-                fontSize: 14,
-                fontWeight: 500,
-                lineHeight: '20px',
-                backgroundColor: isActive ? 'rgb(26,32,44)' : 'transparent',
-              }}
-            >
-              <item.Icon size={18} color="#fff" />
-              {item.label}
-            </button>
-          )
-        })}
+      <nav className="flex-1 overflow-y-auto px-0 pt-2" style={phone ? { padding: '8px 8px 0' } : undefined}>
+        {PRIMARY.filter((item) => shown.includes(item.key)).map((item) => row(item.key, item.label, item.Icon))}
 
         {/* Measured 68.8px pitch here vs 36px elsewhere */}
-        <div style={{ height: 32.8 }} />
+        {phone ? (
+          <div style={{ height: 1, margin: '10px 8px', background: 'rgba(255,255,255,0.08)' }} />
+        ) : (
+          <div style={{ height: 32.8 }} />
+        )}
 
         {/* AI Agents (2026-09-15) is a real module now: the first row after the divider,
             where GoHighLevel has it (refs/round3/43). Drawn only for a user who can open
             it — ADMIN and DISPATCHER, never a TECH or "Only assigned data" — and not at
             all for anyone else, rather than dimmed. */}
-        {canOpenAiAgents(user) && (
-          <button
-            onClick={() => onNavigate('ai-agents')}
-            className="flex w-full items-center gap-3 text-left"
-            style={{
-              height: 36,
-              borderRadius: 6,
-              paddingLeft: 16,
-              paddingRight: 16,
-              color: '#fff',
-              fontSize: 14,
-              fontWeight: 500,
-              lineHeight: '20px',
-              backgroundColor: active === 'ai-agents' ? 'rgb(26,32,44)' : 'transparent',
-            }}
-          >
-            <IconSparkle size={18} color="#fff" />
-            AI Agents
-          </button>
-        )}
+        {canOpenAiAgents(user) && row('ai-agents', 'AI Agents', IconSparkle)}
         {/* Dispatch (2026-09-30): the office's queue — what to do next, from Zuper and
             every call. Same audience as AI Agents, and drawn only for it. */}
-        {canOpenAiAgents(user) && (
-          <button
-            onClick={() => onNavigate('dispatch')}
-            className="flex w-full items-center gap-3 text-left"
-            style={{
-              height: 36,
-              borderRadius: 6,
-              paddingLeft: 16,
-              paddingRight: 16,
-              color: '#fff',
-              fontSize: 14,
-              fontWeight: 500,
-              lineHeight: '20px',
-              backgroundColor: active === 'dispatch' ? 'rgb(26,32,44)' : 'transparent',
-            }}
-          >
-            <IconDispatch size={18} color="#fff" />
-            Dispatch
-          </button>
-        )}
+        {canOpenAiAgents(user) && row('dispatch', 'Dispatch', IconDispatch)}
         {/* Collections (2026-10-21): what customers agreed to pay, what is due, the proof. */}
-        {canOpenAiAgents(user) && (
-          <button
-            onClick={() => onNavigate('collections')}
-            className="flex w-full items-center gap-3 text-left"
-            style={{
-              height: 36,
-              borderRadius: 6,
-              paddingLeft: 16,
-              paddingRight: 16,
-              color: '#fff',
-              fontSize: 14,
-              fontWeight: 500,
-              lineHeight: '20px',
-              backgroundColor: active === 'collections' ? 'rgb(26,32,44)' : 'transparent',
-            }}
-          >
-            <IconCollections size={18} color="#fff" />
-            Collections
-          </button>
-        )}
+        {canOpenAiAgents(user) && row('collections', 'Collections', IconCollections)}
         {/* Follow-ups (2026-11-11): customers who did not answer, followed up until they do. */}
-        {canOpenAiAgents(user) && (
-          <button
-            onClick={() => onNavigate('followups')}
-            className="flex w-full items-center gap-3 text-left"
-            style={{
-              height: 36,
-              borderRadius: 6,
-              paddingLeft: 16,
-              paddingRight: 16,
-              color: '#fff',
-              fontSize: 14,
-              fontWeight: 500,
-              lineHeight: '20px',
-              backgroundColor: active === 'followups' ? 'rgb(26,32,44)' : 'transparent',
-            }}
-          >
-            <IconFollowups size={18} color="#fff" />
-            Follow-ups
-          </button>
-        )}
-        {owenAi.visible && (
-          <button
-            onClick={() => onNavigate('owen-ai')}
-            className="flex w-full items-center gap-3 text-left"
-            style={{
-              height: 36,
-              borderRadius: 6,
-              paddingLeft: 16,
-              paddingRight: 16,
-              color: '#fff',
-              fontSize: 14,
-              fontWeight: 500,
-              lineHeight: '20px',
-              backgroundColor: active === 'owen-ai' ? 'rgb(26,32,44)' : 'transparent',
-            }}
-          >
-            <IconSparkle size={18} color="#fff" />
-            Owen AI
-          </button>
-        )}
+        {canOpenAiAgents(user) && row('followups', 'Follow-ups', IconFollowups)}
+        {owenAi.visible && row('owen-ai', 'Owen AI', IconSparkle)}
 
-        {SECONDARY.map((item) => (
+        {/* Dimmed on a desktop to say "not in this product"; on a phone they are only two
+            rows to scroll past. */}
+        {!phone && SECONDARY.map((item) => (
           <div
             key={item.label}
             title="Out of scope for v1"
@@ -289,29 +212,33 @@ export function Sidebar({
 
       {/* Settings was a label with nothing behind it; it is now a real target,
           because it is where API tokens are minted and revoked. */}
-      <button
-        onClick={() => onNavigate('settings')}
-        className="flex items-center gap-3 w-full"
-        style={{
-          height: 36,
-          paddingLeft: 16,
-          color: '#fff',
-          fontSize: 14,
-          fontWeight: 500,
-          background: active === 'settings' ? 'rgb(26,32,44)' : 'transparent',
-          border: 'none',
-          cursor: 'pointer',
-          textAlign: 'left',
-        }}
-      >
-        <IconSettings size={18} color="#fff" />
-        Settings
-      </button>
+      {phone ? (
+        <div style={{ padding: '0 8px' }}>{row('settings', 'Settings', IconSettings)}</div>
+      ) : (
+        <button
+          onClick={() => onNavigate('settings')}
+          className="flex items-center gap-3 w-full"
+          style={{
+            height: 36,
+            paddingLeft: 16,
+            color: '#fff',
+            fontSize: 14,
+            fontWeight: 500,
+            background: active === 'settings' ? 'rgb(26,32,44)' : 'transparent',
+            border: 'none',
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+        >
+          <IconSettings size={18} color="#fff" />
+          Settings
+        </button>
+      )}
 
       {user && (
         <div
           style={{
-            padding: '10px 16px 16px',
+            padding: phone ? '12px 16px 16px' : '10px 16px 16px',
             borderTop: '1px solid rgba(255,255,255,0.08)',
             marginTop: 8,
           }}
@@ -341,9 +268,9 @@ export function Sidebar({
                 border: 'none',
                 background: 'transparent',
                 color: 'rgb(152,162,179)',
-                fontSize: 12,
+                fontSize: phone ? 13 : 12,
                 cursor: 'pointer',
-                padding: 0,
+                padding: phone ? '8px 0' : 0,
               }}
             >
               Sign out
@@ -352,5 +279,45 @@ export function Sidebar({
         </div>
       )}
     </aside>
+  )
+
+  if (!phone) return aside
+  return (
+    <>
+      <div aria-hidden="true" onClick={onClose}
+        style={{ position: 'fixed', inset: 0, zIndex: 84, background: 'rgba(16,24,40,0.45)',
+          opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none', transition: 'opacity 200ms ease' }} />
+      {aside}
+    </>
+  )
+}
+
+/** One menu row. The desktop values are the measured ones (header comment); a phone gets a
+    44 px touch target with rounded corners inside the drawer's padding. */
+function NavRow({ label, Icon, active, phone, onClick }: {
+  label: string; Icon: IconCmp; active: boolean; phone: boolean; onClick: () => void
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className="flex w-full items-center gap-3 text-left"
+      style={{
+        height: phone ? 44 : 36,
+        borderRadius: phone ? 10 : 6,
+        paddingTop: 8,
+        paddingBottom: 8,
+        paddingLeft: phone ? 12 : 16,
+        paddingRight: 16,
+        color: '#fff',
+        fontSize: phone ? 15 : 14,
+        fontWeight: 500,
+        lineHeight: '20px',
+        backgroundColor: active ? (phone ? 'rgba(255,255,255,0.1)' : 'rgb(26,32,44)') : 'transparent',
+      }}
+    >
+      <Icon size={18} color="#fff" />
+      {label}
+    </button>
   )
 }

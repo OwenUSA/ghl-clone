@@ -167,7 +167,7 @@ export function PipelinesPanel({ user }: { user: Me }) {
         </div>
         <button onClick={() => setDialog({ kind: 'create' })} disabled={!canEdit}
           title={canEdit ? undefined : noEdit}
-          className="ml-auto flex items-center gap-2"
+          className="phone-nowrap ml-auto flex items-center gap-2"
           style={{ height: 30, marginTop: 10, padding: '0 10px', borderRadius: 4, fontSize: 13,
             fontWeight: 500, color: '#fff', backgroundColor: BLUE,
             ...(canEdit ? {} : { opacity: 0.5, cursor: 'not-allowed' }) }}>

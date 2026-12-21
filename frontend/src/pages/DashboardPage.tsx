@@ -518,9 +518,9 @@ export function DashboardPage() {
   )
 
   return (
-    <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden"
+    <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden"
       style={{ backgroundColor: 'rgb(249,250,251)' }}>
-      <div className="flex shrink-0 items-center gap-3 bg-white px-4"
+      <div className="flex shrink-0 items-center gap-3 bg-white px-4 max-md:[&>.ml-auto]:!mr-0"
         style={{ height: 64, borderBottom: '1px solid rgb(234,236,240)' }}>
         {/* The dashboard selector. There is exactly one dashboard, so the menu
             lists one -- which is what the control claims to do. Building custom
@@ -552,7 +552,7 @@ export function DashboardPage() {
         <button disabled
           title={'Custom dashboards are not built. This app has one dashboard, '
             + 'defined in code — there is no dashboard builder to add a second.'}
-          className="flex items-center gap-1"
+          className="phone-hide flex items-center gap-1"
           style={{ fontSize: 14, fontWeight: 500, color: 'rgb(21,112,239)', opacity: 0.5, cursor: 'not-allowed' }}>
           + New
         </button>
@@ -605,7 +605,7 @@ export function DashboardPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <div className="grid gap-4" style={{
-          gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))',
         }}>
           <Card title="Opportunity status" error={status.error}
             open={menu === 'status'} onToggle={() => toggle('status')}
@@ -722,7 +722,7 @@ export function DashboardPage() {
 
         {/* row 2 — Funnel + Stage distribution */}
         <div className="mt-4 grid gap-4" style={{
-          gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))',
         }}>
           <Card title="Funnel" error={funnel.error}
             open={menu === 'funnel'} onToggle={() => toggle('funnel')} caption={captionFor('funnel')}
