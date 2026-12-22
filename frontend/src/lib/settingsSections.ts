@@ -44,6 +44,7 @@ export function viewFromPath(pathname: string): string | null {
   if (path === '/dispatch') return 'dispatch'
   if (path === '/collections') return 'collections'
   if (path === '/followups') return 'followups'
+  if (path === '/job-photos') return 'job-photos'
   if (path === '/settings' || path.startsWith('/settings/')) return 'settings'
   return null
 }

@@ -3038,3 +3038,10 @@ export const followupSaveSequence = (id: number | null, body: { name: string; bo
   is_default: boolean; active: boolean; steps: FollowupStep[] }) =>
   id == null ? send<FollowupSequence>('/api/followups/sequences', 'POST', body)
     : send<FollowupSequence>(`/api/followups/sequences/${id}`, 'PUT', body)
+
+// ---- Job Photos (2026-12-21, app/job_photos) -------------------------------------------
+export const jobPhotosList = (show: import('./jobPhotos').JobPhotosShow, q: string, page: number) =>
+  get<import('./jobPhotos').JobPhotosList>(`/api/job-photos/jobs?${new URLSearchParams(
+    { show, q, page: String(page) })}`)
+export const jobPhotosGet = (key: string) =>
+  get<import('./jobPhotos').JobPhotosDetail>(`/api/job-photos/jobs/${encodeURIComponent(key)}`)

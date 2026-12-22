@@ -188,6 +188,10 @@ app.include_router(owen_ai_api.router)
 from .cadences import api as followups_api  # noqa: E402
 
 app.include_router(followups_api.router)
+# Job Photos (2026-12-21, app/job_photos): our own copy of the CompanyCam pictures, by Workiz job.
+from .job_photos import api as job_photos_api  # noqa: E402
+
+app.include_router(job_photos_api.router)
 
 # Postgres schema belongs to Alembic (`uv run alembic upgrade head`) — one source of
 # truth, so a model edit without a revision fails loudly instead of half-applying.

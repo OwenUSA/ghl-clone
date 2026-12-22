@@ -17,6 +17,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { AiAgentsPage } from './pages/AiAgentsPage'
 import { DispatchPage } from './pages/DispatchPage'
 import { CollectionsPage } from './pages/CollectionsPage'
+import { JobPhotosPage } from './pages/JobPhotosPage'
 import { FollowupsPage } from './pages/FollowupsPage'
 import { OwenAiPage } from './pages/OwenAiPage'
 import { useOwenAiStatus } from './components/owenAi/useOwenAiStatus'
@@ -68,7 +69,7 @@ const VIEW_TITLES: Record<string, string> = {
   dashboard: 'Dashboard', conversations: 'Conversations', calendars: 'Calendars',
   contacts: 'Contacts', opportunities: 'Opportunities', reporting: 'Reporting',
   'ai-agents': 'AI Agents', dispatch: 'Dispatch', collections: 'Collections',
-  followups: 'Follow-ups', 'owen-ai': 'Owen AI', settings: 'Settings',
+  'job-photos': 'Job Photos', followups: 'Follow-ups', 'owen-ai': 'Owen AI', settings: 'Settings',
 }
 
 export default function App() {
@@ -235,6 +236,9 @@ export default function App() {
         <DispatchPage user={user} />
       ) : view === 'collections' && canOpenAiAgents(user) ? (
         <CollectionsPage user={user} />
+      ) : view === 'job-photos' && canOpenAiAgents(user) ? (
+        // Job Photos (2026-12-21, app/job_photos): the CompanyCam copy, by Workiz job.
+        <JobPhotosPage user={user} />
       ) : view === 'followups' && canOpenAiAgents(user) ? (
         // Follow-ups (2026-11-11, app/cadences): the Dispatch audience.
         <FollowupsPage user={user} focus={focusFor('followups')} />

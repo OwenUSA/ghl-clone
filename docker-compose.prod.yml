@@ -57,6 +57,10 @@ services:
       - media:/var/lib/ghl-clone/media
       - /opt/santiagoproperties/ghl-clone-kpi/input:/var/lib/ghl-clone/kpi/input:ro
       - /opt/santiagoproperties/ghl-clone-kpi/reports:/var/lib/ghl-clone/kpi/reports
+      # Job Photos (2026-12-21, app/job_photos): the CompanyCam copy and the gallery built from it
+      # (ops/job-photos-build.sh). REAL customers' homes; both read-only here.
+      - /opt/santiagoproperties/companycam-backup/backup:/var/lib/ghl-clone/companycam-copy:ro
+      - /opt/santiagoproperties/companycam-backup/gallery:/var/lib/ghl-clone/job-photos:ro
       # Read-only: /api/owen-ai/status checks the Claude login there, and /api/owen-ai/reports
       # serves the inspection reports the owen_ai container writes to /var/lib/owen-ai/reports.
       - owen_ai_home:/var/lib/owen-ai:ro
