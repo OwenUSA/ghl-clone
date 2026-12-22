@@ -1299,6 +1299,9 @@ AUDITED = {
         "followups_for_phone", "followups_sequences", "followups_get", "followups_create",
         "followups_action", "followups_create_sequence", "followups_update_sequence"),
         "DISPATCH_VIEW: restricted refused 403"),
+    # Job Photos (app/job_photos/api.py, 2026-12-21): Dispatch's rule.
+    **dict.fromkeys(("job_photos_list", "job_photos_get", "job_photos_image"),
+                    "DISPATCH_VIEW: restricted refused 403"),
     # Speak instead of type in the AI chats (app/speech.py, 2026-10-22): Dispatch's rule.
     "speech_transcribe": "DISPATCH_VIEW: restricted refused 403",
     # Owen AI (app/owen_ai/api.py, 2026-11-02; proposal drafts 2026-11-09; saved, editable

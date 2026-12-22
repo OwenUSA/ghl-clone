@@ -8594,3 +8594,25 @@ still creates its card on Dream Team Roofing AHS and its job on Simple Flow — 
 moves the card onto the Simple Flow pipeline. `python -m app.zuper.mirror --board "AHS Simple
 Flow"` lines up that board alone; without `--board` the command would also make the Repair &
 Review and regional pipelines, which the owner does not use now.
+
+## Amendment 2026-12-21 — Job Photos: the CompanyCam copy, browsed by Workiz job
+
+**Asked for:** a module to look at the pictures of each previous Workiz job, from the copy of
+CompanyCam saved on the server (2026-10-29, `/opt/santiagoproperties/companycam-backup`).
+
+**Measured first:** 1,678 projects and 55,105 pictures; 823 projects have no picture. The Workiz
+exports hold 422 jobs and CRM cards add 26 = 448. 243 have pictures (17,019). Of the other 205, 202
+do have a CompanyCam project and it is empty. 595 projects with pictures match no job; 578 of them
+are from 2023-2025.
+
+**Decided:**
+- **Our copy, not CompanyCam.** The page works with CompanyCam disconnected (its token has answered
+  401 since 2026-12-01), and shows nothing taken after the copy.
+- **Evidence, never a guess** (`job_photos/match.py`): job number in the project name, the CRM's own
+  link, same number + street + ZIP, one customer's exact full name. The rest is on the "No Workiz
+  job" tab; a match by address or name says so on the job.
+- **A SQLite index beside the pictures, no Postgres table and no migration.** It is derived data,
+  rebuilt whole by `ops/job-photos-build.sh`, and holds customers' addresses that already live in
+  that root-only folder. The API mounts the copy and the gallery read-only.
+- **Access is Dispatch's** (ADMIN, unrestricted DISPATCHER). A job whose card is on a hidden
+  pipeline does not exist: absent from the list, 404 by key, 404 for its pictures.

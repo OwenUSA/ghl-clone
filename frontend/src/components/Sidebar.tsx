@@ -12,7 +12,7 @@
  */
 import {
   IconCalendar, IconChart, IconChat, IconGrid, IconImage,
-  IconDispatch, IconCollections, IconFollowups, IconPlay, IconSettings, IconSearch, IconSparkle, IconUser, IconUsers,
+  IconDispatch, IconCollections, IconFollowups, IconJobPhotos, IconPlay, IconSettings, IconSearch, IconSparkle, IconUser, IconUsers,
 } from './Icon'
 import { logout } from '../lib/auth'
 import { navKeys } from '../lib/access'
@@ -185,6 +185,8 @@ export function Sidebar({
         {canOpenAiAgents(user) && row('collections', 'Collections', IconCollections)}
         {/* Follow-ups (2026-11-11): customers who did not answer, followed up until they do. */}
         {canOpenAiAgents(user) && row('followups', 'Follow-ups', IconFollowups)}
+        {/* Job Photos (2026-12-21): the CompanyCam copy on our server, by Workiz job. */}
+        {canOpenAiAgents(user) && row('job-photos', 'Job Photos', IconJobPhotos)}
         {owenAi.visible && row('owen-ai', 'Owen AI', IconSparkle)}
 
         {/* Dimmed on a desktop to say "not in this product"; on a phone they are only two

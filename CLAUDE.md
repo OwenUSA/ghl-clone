@@ -1169,3 +1169,16 @@ proposal (`proposal`). A typed "$" is refused. The Inspector can be overridden b
   GET only.
 - **Tests:** `tests/test_owen_ai_saved_reports.py`, `tests/test_owen_ai_report_ui.py`. Owen's
   steps: `owen-ai/knowledge/gbb-procedure.md`. See DECISIONS.md.
+
+## Job Photos: the CompanyCam copy, by Workiz job (2026-12-21)
+
+`backend/app/job_photos/` (read `__init__.py` first) and Job Photos in the left menu. Our own copy of
+every CompanyCam picture (owen-main, `companycam-backup/backup`, taken 2026-10-29) under the Workiz
+job it belongs to. **Read-only, and it never calls CompanyCam, Zuper or Workiz.** Dispatch's audience.
+
+- `match.py` decides (job number in the name → CRM link → address + ZIP → exact full name); anything
+  else is on the "No Workiz job" tab, never guessed.
+- The index is `companycam-backup/gallery/index.sqlite`, not Postgres. Rebuild on owen-main with
+  `ops/job-photos-build.sh` (`--index` = seconds, no thumbnails) after a new Workiz export or a
+  topped-up copy. A picture without a thumbnail still shows: the API makes it on the spot.
+- `uv run python -m tests.browser_job_photos` (from `backend/`) drives the page in headless Chromium.
