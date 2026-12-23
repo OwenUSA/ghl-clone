@@ -8679,7 +8679,8 @@ that did not equal the invoice. Built inside Owen AI (its runner, its readers), 
   what Claude reads, and only compared afterwards.
 - **Rules are pure** (`accounting/rules.py`), from the owner's handoff of 2026-12-23. What they do not
   settle is a question, never a default: Quinton on Retail or with more than one leak, Rodolfo's
-  upgrade share, Shawn / Fernando / Robbie, several repairers, Santos on two jobs in a day.
+  upgrade share, Shawn repairing, Fernando / Robbie, several repairers, Santos on two jobs in a day.
+  (Shawn: $100 for each inspection, answered the same day.)
 - A person's fact beats Owen AI's. An approval covers exactly what was on the screen (a hash); new
   facts need a new approval.
 - **Phase 1 writes nothing to Zuper.** The office enters an approved job; the hourly comparison then
