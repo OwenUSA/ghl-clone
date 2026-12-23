@@ -349,3 +349,32 @@ def test_only_an_admin_and_no_other_turn_has_the_tools(db, world):
     assert c.get("/api/accounting/%d" % world["a"].id, headers=h).status_code == 403
     assert not set(owen_tools.ACCOUNTING_TOOL_NAMES) & set(owen_tools.TOOL_NAMES)
     assert tools.accounting_evidence(1).startswith("ERROR")
+
+
+# ------------------------------------------------------------- what the first live reads showed
+
+def test_pay_still_in_question_is_never_called_wrong_in_zuper(db, world):
+    """#863: the read could not prove who inspected, and the page said to remove Quinton's pay."""
+    world["zuper"]["commissions"] = [{"technician": "Quinton Sub", "amount": 1291.81}]
+    a = read(db, world["a"], {**STATED, "inspected_by": {"value": ["Quinton"], "quote": "not there",
+                                                         "source": "call"}})
+    assert a.state == "question"
+    assert [d["kind"] for d in a.differences] == ["add_line"]       # nothing asked about the lines
+    service.set_facts(db, a, {"customer_amount": None, "situation": "revisit"}, 1)
+    assert "inspected_by" in {q["fact"] for q in a.questions}
+
+
+def test_a_proposal_signed_by_mistake_is_not_added_to_the_right_one(db, world):
+    world["zuper"].update(accepted=[875, 3500], billed=[875])
+    assert read(db, world["a"]).state == "ready"
+    a = world["a"]
+    a.zuper = {**a.zuper, "billed": [3500]}
+    service.decide(db, a)
+    assert "customer_amount" in {q["fact"] for q in a.questions}     # the invoice disagrees
+
+
+def test_a_proven_zero_from_ahs_is_confirmed_by_a_person(db, world):
+    f = job(repaired_by=["Antonio"], ahs_authorized=0, customer_amount=1000, option="GOOD")
+    assert "$0" in rules.expected(f, ahs=True).questions[0]["text"]
+    exp = rules.expected(f, ahs=True, settled={"ahs_authorized": 1})
+    assert exp.questions == [] and [li["code"] for li in exp.lines] == ["DTR-CUSTOM-GOOD"]

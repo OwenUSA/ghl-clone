@@ -114,7 +114,10 @@ def _lines(out: Expected, f: dict, situation: str, ahs: bool, settled: set[str])
         amount = money(f.get("ahs_authorized"))
         if amount == 0 and "ahs_authorized" in settled:
             pass
-        elif amount is None or amount <= 0:
+        elif amount == 0:
+            out.ask("ahs_authorized", "Owen AI found that AHS authorized $0 on this repair. "
+                                      "Enter 0 to confirm it, or the right amount.")
+        elif amount is None or amount < 0:
             out.ask("ahs_authorized", "How much did AHS authorize? It is not in the proposal, "
                                       "emails, notes or messages: check the AHS portal by hand.")
         else:
@@ -257,7 +260,7 @@ def differences(exp: Expected, lines: list[dict], commissions: list[dict]) -> li
             out.append({"kind": "add_line", "text": 'Add line "%s", quantity 1, %s' % (
                 w["name"], price)})
         elif len(got) > 1 or _total(got[0]) != money(w["price"]) or money(got[0].get("qty")) != 1:
-            now = " + ".join("%s x %s" % (li.get("qty"), usd(money(li.get("price")) or Decimal(0)))
+            now = " + ".join("%g x %s" % (li.get("qty") or 0, usd(money(li.get("price")) or Decimal(0)))
                              for li in got)
             out.append({"kind": "change_line", "text": 'Change line "%s" from %s to 1 x %s' % (
                 w["name"], now, price)})

@@ -155,9 +155,9 @@ function Detail({ id, situations }: { id: number; situations: Record<string, str
       )}
       {d.expected && d.state !== 'in_progress' && (
         <div style={card}>
-          <div style={heading}>{d.difference_list.length ? 'What should change in Zuper' : 'Zuper is right'}</div>
-          {d.question_list.length > 0 && d.difference_list.length > 0 && (
-            <div style={{ color: MUTED, marginBottom: 6 }}>Not final until the questions above are answered.</div>)}
+          <div style={heading}>{d.difference_list.length ? 'What should change in Zuper' : d.question_list.length ? 'Not worked out yet' : 'Zuper is right'}</div>
+          {d.question_list.length > 0 && (
+            <div style={{ color: MUTED, marginBottom: 6 }}>Not final until the questions above are answered. Do not change Zuper from this yet.</div>)}
           <ul style={{ margin: 0, paddingLeft: 18, listStyle: 'disc' }}>{d.difference_list.map((x) => <li key={x.text}>{x.text}</li>)}</ul>
           <Compare d={d} />
           {d.state === 'ready' && reason == null && (
@@ -227,7 +227,7 @@ function Compare({ d }: { d: AccountingDetail }) {
   return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginTop: 10,
     fontVariantNumeric: 'tabular-nums' }}>
     {box('In Zuper now', d.zuper.lines, d.zuper.commissions)}
-    {box('By the rules', d.expected?.lines ?? [], d.expected?.commissions ?? [])}
+    {box(d.question_list.length ? 'By the rules so far' : 'By the rules', d.expected?.lines ?? [], d.expected?.commissions ?? [])}
   </div>
 }
 
