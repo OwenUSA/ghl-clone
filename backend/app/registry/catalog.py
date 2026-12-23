@@ -411,6 +411,11 @@ ENTRIES: tuple[Entry, ...] = (
         provider="Anthropic (Claude plan)", hours="When the owner asks",
         actions=(
             Action("ai_chat", AUTO, (NEVER, AUTO), "Answers the owner in the Owen AI chat."),
+            Action("report", AUTO, (NEVER, AUTO),
+                   "2026-12-23: job accounting. Reads a finished job and says what its line items "
+                   "and technician pay should be, with the proof of each number, for an admin to "
+                   "approve on the Job accounting page. Writes nothing to Zuper. Also needs "
+                   "ACCOUNTING_ENABLED on the server."),
             Action("ahs_read", AUTO, (NEVER, AUTO),
                    "2026-11-12: reads Frontdoor (AHS's contractor portal) — dispatch status, what "
                    "AHS authorized, invoices — through a logged-in browser that can only read; "

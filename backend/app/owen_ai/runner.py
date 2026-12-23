@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.orm import Session, aliased
 
+from ..accounting import service as accounting
 from ..models import OwenAiMessage, OwenAiThread
 from ..registry import service as registry
 from . import agent, alerts, changes, config, delegate, proposals, uploads
@@ -95,6 +96,12 @@ def answer(db: Session, m: OwenAiMessage, turn: TurnFn) -> OwenAiMessage:
         # An audit only reads Zuper / Quo and raises / clears alerts (owner, 2026-12-18).
         with changes.answering_message(m), agent.audit_only():
             result = turn(m.content, None, note)
+    elif m.kind == accounting.KIND:
+        # One job read for its accounting (2026-12-23): a fresh session, its own two tools.
+        note = agent.context_note("job", th.title, m.job_uid, None,
+                                  datetime.now(NY).date().isoformat())
+        with agent.accounting_only(), accounting.reading(m.job_uid):
+            result = turn(m.content, None, note)
     else:
         note = agent.context_note(th.kind, th.title, th.job_uid, th.job_number,
                                   datetime.now(NY).date().isoformat())
@@ -128,13 +135,15 @@ def answer(db: Session, m: OwenAiMessage, turn: TurnFn) -> OwenAiMessage:
     m.status = "error" if result.error and not result.text else "done"
     m.finished_at = now
     if th is not None:
-        if result.session_id and m.kind != "audit":
+        if result.session_id and m.kind not in ("audit", accounting.KIND):
             th.session_id = result.session_id
         th.updated_at = now
     db.commit()
     db.refresh(reply)
     if th is not None and th.parent_id:
         delegate.after_answer(db, th)      # the last sub-chat done -> one summary in the main chat
+    if m.kind == accounting.KIND:
+        accounting.finish(db, m, result.error)
     if m.kind == "audit" and th is not None:
         if not result.error and m.job_uid and m.started_at:
             alerts.settle_job(db, m.job_uid, m.started_at)
@@ -361,10 +370,18 @@ def main() -> None:                               # pragma: no cover - the conta
              config.enabled(), config.token_set(), config.workspace(), slots)
     pool = ThreadPoolExecutor(max_workers=slots, thread_name_prefix="owen-ai-answer")
     active: set[Future] = set()
+    next_accounting = 0.0
     while True:
         db = SessionLocal()
         try:
             maybe_sweep(db, datetime.now(NY), dossier.open_jobs, dossier.job_state)
+            if time.monotonic() >= next_accounting:
+                next_accounting = time.monotonic() + accounting.PASS_SECONDS
+                try:
+                    accounting.live_pass(db)
+                except Exception:                 # never in the way of the owner's messages
+                    log.exception("owen_ai: accounting pass failed")
+                    db.rollback()
             busy = dispatch(db, pool, active, agent.run_turn, SessionLocal, slots) > 0
         except Exception:
             log.exception("owen_ai: runner loop error")

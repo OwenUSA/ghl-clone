@@ -24,6 +24,7 @@ import re
 from datetime import date
 from typing import Any
 
+from ..accounting import tools as accounting_tools
 from ..frontdoor import service as frontdoor
 from ..zuper import client as zc
 from . import (
@@ -485,6 +486,12 @@ SPECS = SPECS + changes.SPECS
 
 TOOL_NAMES = tuple("mcp__%s__%s" % (SERVER_NAME, name) for name, *_ in SPECS)
 
+# Job accounting (2026-12-23, app/accounting): while Owen AI reads ONE job for its accounting it has
+# these and nothing else, so every fact it saves can be checked against what it was shown. They
+# write only the CRM's own tables, and no chat or audit has them.
+ACCOUNTING_TOOL_NAMES = tuple("mcp__%s__%s" % (SERVER_NAME, name)
+                              for name, *_ in accounting_tools.SPECS)
+
 # A scheduled audit only READS Zuper and Quo and raises / clears alerts (owner, 2026-12-18): no
 # proposals, reports, pictures, attachments, sub-chats, Zuper changes or crew settings, and never
 # the Frontdoor portal. Every other tool is refused to an audit turn.
@@ -506,4 +513,5 @@ def server():
                     **({"is_error": True} if text.startswith("ERROR") else {})}
         return run
 
-    return create_sdk_mcp_server(SERVER_NAME, tools=[wrap(*s) for s in SPECS])
+    return create_sdk_mcp_server(SERVER_NAME, tools=[
+        wrap(*s) for s in SPECS + accounting_tools.SPECS])

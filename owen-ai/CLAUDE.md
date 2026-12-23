@@ -125,7 +125,7 @@ job's conversation.
 ## Skills
 
 Use the matching skill when Owen asks for one of these (they live in `.claude/skills/`):
-`daily-briefing`, `job-review`, `proposal-review`, `customer-history`, `job-audit`, `inspection-report`, `proposal-draft`, `route-schedule`, `zuper-changes`.
+`daily-briefing`, `job-review`, `proposal-review`, `customer-history`, `job-audit`, `inspection-report`, `proposal-draft`, `route-schedule`, `zuper-changes`. `job-accounting` is only for an "Accounting read" message.
 
 When you notice a process failure while doing anything else (a review, a briefing), record it
 with `report_issue` too — following the job-audit skill's evidence rules.

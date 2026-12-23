@@ -2083,8 +2083,10 @@ export const setReminderLanguage = (phone: string, language: ReminderLang | null
 // the CSRF token, and one retry after a refreshed access token.
 // ---------------------------------------------------------------------------
 
-async function upload<T>(path: string, file: File, retry = true): Promise<T> {
+async function upload<T>(path: string, file: File, retry = true,
+  fields: Record<string, string> = {}): Promise<T> {
   const form = new FormData()
+  for (const [k, v] of Object.entries(fields)) form.append(k, v)
   form.append('file', file)
   const r = await fetch(BASE + path, {
     method: 'POST',
@@ -2093,7 +2095,7 @@ async function upload<T>(path: string, file: File, retry = true): Promise<T> {
     body: form,
   })
   if (r.status === 401) {
-    if (retry && (await refresh())) return upload<T>(path, file, false)
+    if (retry && (await refresh())) return upload<T>(path, file, false, fields)
     window.dispatchEvent(new Event('ghl:unauthorized'))
     throw new Unauthorized('not signed in')
   }
@@ -2780,6 +2782,44 @@ export const paymentUploadProof = (id: number, file: File) =>
 export const paymentChatHistory = () => get<{ messages: PaymentChatMessage[] }>('/api/payments/chat/messages')
 export const paymentChatSend = (text: string) =>
   send<{ messages: PaymentChatMessage[] }>('/api/payments/chat/messages', 'POST', { text })
+
+// ---- job accounting (2026-12-23, app/accounting) ---------------------------------------
+export type AccountingRow = { id: number; job_number: string | null; customer_name: string | null
+  board: string | null; stage: string | null; state: string; questions: number; differences: number
+  read_at: string | null; error: string | null }
+export type AccountingFact = { name: string; label: string; value: unknown; shown: string | null
+  proof: 'quote' | 'picture' | 'none' | 'person' | null; quote: string | null; source: string | null }
+export type AccountingLine = { code: string | null; name: string; qty: number; price: number }
+export type AccountingInput = { id: number; source: string; text: string | null; url: string | null
+  created_at: string | null }
+export type AccountingDetail = AccountingRow & { facts: AccountingFact[]; summary: string | null
+  expected: { lines: AccountingLine[]; commissions: { technician: string; amount: number; why: string }[] } | null
+  zuper: { lines: AccountingLine[]; commissions: { technician: string; amount: number; payout: string | null }[] }
+  difference_list: { kind: string; text: string }[]; question_list: { fact: string | null; text: string }[]
+  seen: string; note: string; checked_at: string | null; approved_at: string | null
+  approved_by: string | null; inputs: AccountingInput[]
+  history: { id: number; kind: string; by: string | null; at: string | null; reason: string | null }[] }
+export const accountingList = (show: string) =>
+  get<{ off: string | null; counts: Record<string, number>; situations: Record<string, string>
+    jobs: AccountingRow[] }>(`/api/accounting?show=${encodeURIComponent(show)}`)
+export const accountingGet = (id: number) => get<AccountingDetail>(`/api/accounting/${id}`)
+export const accountingCheck = (job_number: string) =>
+  send<AccountingDetail>('/api/accounting/check', 'POST', { job_number })
+export const accountingSetFacts = (id: number, facts: Record<string, unknown>) =>
+  send<AccountingDetail>(`/api/accounting/${id}/facts`, 'POST', { facts })
+export const accountingApprove = (id: number, seen: string) =>
+  send<AccountingDetail>(`/api/accounting/${id}/approve`, 'POST', { seen })
+export const accountingReject = (id: number, reason: string) =>
+  send<AccountingDetail>(`/api/accounting/${id}/reject`, 'POST', { reason })
+export const accountingAddNote = (job_number: string, text: string) =>
+  send<AccountingInput>('/api/accounting/inputs', 'POST', { job_number, text })
+export const accountingAddPicture = (job_number: string, text: string, file: File) =>
+  upload<AccountingInput>('/api/accounting/inputs/picture', file, true, { job_number, text })
+export const accountingRemoveInput = (id: number) =>
+  send<{ removed: boolean }>(`/api/accounting/inputs/${id}`, 'DELETE')
+export const accountingImport = (file: File, commit: boolean) =>
+  upload<{ jobs: number; new_or_changed: number; saved: boolean }>(
+    `/api/accounting/import?commit=${commit}`, file)
 
 // ---- daily report & insights (2026-10-22, app/insights) ---------------------------------
 export type InsightTile = { key: string; label: string; value: number; previous: number | null;

@@ -16,6 +16,7 @@ import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { AiAgentsPage } from './pages/AiAgentsPage'
 import { DispatchPage } from './pages/DispatchPage'
+import { AccountingPage } from './pages/AccountingPage'
 import { CollectionsPage } from './pages/CollectionsPage'
 import { JobPhotosPage } from './pages/JobPhotosPage'
 import { FollowupsPage } from './pages/FollowupsPage'
@@ -68,7 +69,7 @@ function initialView(): string {
 const VIEW_TITLES: Record<string, string> = {
   dashboard: 'Dashboard', conversations: 'Conversations', calendars: 'Calendars',
   contacts: 'Contacts', opportunities: 'Opportunities', reporting: 'Reporting',
-  'ai-agents': 'AI Agents', dispatch: 'Dispatch', collections: 'Collections',
+  'ai-agents': 'AI Agents', dispatch: 'Dispatch', collections: 'Collections', accounting: 'Job accounting',
   'job-photos': 'Job Photos', followups: 'Follow-ups', 'owen-ai': 'Owen AI', settings: 'Settings',
 }
 
@@ -236,6 +237,9 @@ export default function App() {
         <DispatchPage user={user} />
       ) : view === 'collections' && canOpenAiAgents(user) ? (
         <CollectionsPage user={user} />
+      ) : view === 'accounting' && user.role === 'ADMIN' ? (
+        // Job accounting (2026-12-23, app/accounting): technician pay, so ADMIN only.
+        <AccountingPage />
       ) : view === 'job-photos' && canOpenAiAgents(user) ? (
         // Job Photos (2026-12-21, app/job_photos): the CompanyCam copy, by Workiz job.
         <JobPhotosPage user={user} />

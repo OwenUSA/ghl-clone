@@ -8665,3 +8665,25 @@ them from contact AND number-only threads, newest first, with the thread's own p
 - **The next recording starts by itself** (a box on the page, on by default), page after page. Nothing
   is loaded before Play. A browser that wants a tap first leaves the recording ready, not "unavailable".
 - **Who:** the module's audience (ADMIN, unrestricted DISPATCHER). Reads only; no migration.
+
+## AMENDMENT (2026-12-23): Job accounting - Owen AI reads, code calculates, a person approves
+
+Of 127 finished Simple Flow jobs, 24 had no line items, 60 no commission, and 15 had option lines
+that did not equal the invoice. Built inside Owen AI (its runner, its readers), not as another agent.
+
+**Decided:**
+- **Claude never calculates.** It states facts (`accounting/facts.py`), each with an exact quote. Code
+  checks the quote is in the evidence it was shown and holds the amount or name. An unproven fact is
+  not used: it becomes a question. A fact read off a picture always needs a person.
+- **What Zuper has now is never evidence for itself:** lines, total and commissions are kept out of
+  what Claude reads, and only compared afterwards.
+- **Rules are pure** (`accounting/rules.py`), from the owner's handoff of 2026-12-23. What they do not
+  settle is a question, never a default: Quinton on Retail or with more than one leak, Rodolfo's
+  upgrade share, Shawn / Fernando / Robbie, several repairers, Santos on two jobs in a day.
+- A person's fact beats Owen AI's. An approval covers exactly what was on the screen (a hash); new
+  facts need a new approval.
+- **Phase 1 writes nothing to Zuper.** The office enters an approved job; the hourly comparison then
+  marks it "Matches Zuper". Writing lines / commissions / notes needs the owner's OK and its own scope.
+- ADMIN only (it is what technicians earn). Off unless `ACCOUNTING_ENABLED=true`; jobs finished since
+  `ACCOUNTING_SINCE` (2026-12-23) are read by themselves, `ACCOUNTING_DAILY_READS` (25) a day.
+  #355, #722 and #753 are never touched. The Frontdoor portal is never used.

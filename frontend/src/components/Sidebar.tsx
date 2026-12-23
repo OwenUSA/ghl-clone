@@ -12,7 +12,7 @@
  */
 import {
   IconCalendar, IconChart, IconChat, IconGrid, IconImage,
-  IconDispatch, IconCollections, IconFollowups, IconJobPhotos, IconPlay, IconSettings, IconSearch, IconSparkle, IconUser, IconUsers,
+  IconDispatch, IconCollections, IconAccounting, IconFollowups, IconJobPhotos, IconPlay, IconSettings, IconSearch, IconSparkle, IconUser, IconUsers,
 } from './Icon'
 import { logout } from '../lib/auth'
 import { navKeys } from '../lib/access'
@@ -183,6 +183,8 @@ export function Sidebar({
         {canOpenAiAgents(user) && row('dispatch', 'Dispatch', IconDispatch)}
         {/* Collections (2026-10-21): what customers agreed to pay, what is due, the proof. */}
         {canOpenAiAgents(user) && row('collections', 'Collections', IconCollections)}
+        {/* Job accounting (2026-12-23): line items and technician pay, with the proof. */}
+        {user?.role === 'ADMIN' && row('accounting', 'Job accounting', IconAccounting)}
         {/* Follow-ups (2026-11-11): customers who did not answer, followed up until they do. */}
         {canOpenAiAgents(user) && row('followups', 'Follow-ups', IconFollowups)}
         {/* Job Photos (2026-12-21): the CompanyCam copy on our server, by Workiz job. */}

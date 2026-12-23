@@ -659,12 +659,13 @@ def _quo_conversations(r: Reader, phones: list[str], since: datetime, flags: dic
     return entries
 
 
-def dossier(job: str, now: datetime | None = None, max_chars: int = MAX_CHARS) -> dict:
+def dossier(job: str, now: datetime | None = None, max_chars: int = MAX_CHARS,
+            days: int = DAYS) -> dict:
     """Everything one job review needs, compact. Raises only when the job itself cannot be
     read; every other source that fails is named in `sources`."""
     started = time.monotonic()
     now = now or datetime.now(UTC)
-    since = now - timedelta(days=DAYS)
+    since = now - timedelta(days=days)
     r = Reader()
     rec = find_job(r, job)
     if not isinstance(rec, dict) or not rec.get("job_uid"):
