@@ -12,7 +12,16 @@ which column, and — the point of most of these — what never left at all.
 import pytest
 from app import ahs_jobs
 from app.db import SessionLocal
-from app.models import Appointment, Calendar, Opportunity, OpportunityTask, Pipeline, Stage
+from app.models import (
+    Appointment,
+    Calendar,
+    Contact,
+    Opportunity,
+    OpportunityTask,
+    Pipeline,
+    Stage,
+    ZuperMapping,
+)
 from app.zuper import api as zuper_api
 from app.zuper import client, config, engine, mapping
 from sqlalchemy import select
@@ -490,3 +499,85 @@ def test_the_block_is_built_from_the_live_shape():
         "service_task_description": "Owner: the office - Submit to AHS",
         "service_task_master": "m-8",
         "estimated_duration": {"days": 0, "hours": 0, "minutes": 0}}]}
+
+
+# ------------------------------------------------------------------ a customer Zuper already has
+# (2026-12-23: seven orders were refused with "Email should be unique" / "Customer Already Exists")
+
+def known_customer(fake, **kw) -> str:
+    return fake.new_customer(**{
+        "customer_first_name": "Guillermo", "customer_last_name": "Escala",
+        "customer_email": "Scalas02@example.test",
+        "customer_contact_no": {"mobile": "+13059629757"},
+        "customer_address": {"street": "1 Old St"}, **kw})
+
+
+def customer_links(uid) -> list[int]:
+    with SessionLocal() as db:
+        return list(db.scalars(select(ZuperMapping.crm_id).where(
+            ZuperMapping.zuper_type == "customer", ZuperMapping.zuper_uid == uid,
+            ZuperMapping.state == "linked")))
+
+
+def contact_of(result) -> Contact:
+    with SessionLocal() as db:
+        return db.get(Contact, db.get(Opportunity, card_of(result)).contact_id)
+
+
+def writes(fake) -> list[tuple[str, str]]:
+    return [(r.method, r.path) for r in fake.requests if r.method != "GET"]
+
+
+def test_a_repeat_customers_order_goes_under_the_customer_zuper_has(armed, fake, monkeypatch):
+    one_way(monkeypatch)
+    uid = known_customer(fake)
+    before = dict(fake.customers[uid])
+    result = deliver(armed, fake)
+    assert zuper_job(fake)["customer"] == {"customer_uid": uid}
+    assert len(fake.customers) == 1 and fake.customers[uid] == before, "customer untouched"
+    assert not [w for w in writes(fake) if w[0] != "POST" or "customers" in w[1]]
+    assert customer_links(uid) == [contact_of(result).id]
+
+
+def test_a_customer_linked_to_another_contact_still_gets_the_job(armed, fake, monkeypatch):
+    """Four of the seven: the Zuper customer belongs to a second CRM contact."""
+    one_way(monkeypatch)
+    uid = known_customer(fake)
+    with SessionLocal() as db:
+        other = Contact(first_name="Other", last_name="Record")
+        db.add(other)
+        db.flush()
+        db.add(ZuperMapping(crm_type="contact", crm_id=other.id, zuper_type="customer",
+                            zuper_uid=uid, state="linked"))
+        db.commit()
+        other_id = other.id
+    result = deliver(armed, fake)
+    assert zuper_job(fake)["customer"] == {"customer_uid": uid}
+    assert customer_links(uid) == [other_id] != [contact_of(result).id]
+
+
+def test_a_new_phone_is_kept_on_the_contact(armed, fake, monkeypatch):
+    """Same email and name, another phone: the job goes under the customer, and Zuper's old
+    number never replaces the one AHS just sent."""
+    one_way(monkeypatch)
+    uid = known_customer(fake, customer_contact_no={"mobile": "+19545550101"})
+    result = deliver(armed, fake)
+    assert zuper_job(fake)["customer"] == {"customer_uid": uid}
+    assert contact_of(result).phone.endswith("9629757")
+    assert customer_links(uid) == []
+
+
+def test_one_shared_fact_is_not_the_same_person(armed, fake, monkeypatch):
+    """A household phone with another name and email: a new customer, as before."""
+    one_way(monkeypatch)
+    uid = known_customer(fake, customer_first_name="Ana", customer_email="ana@example.test")
+    deliver(armed, fake)
+    job_customer = zuper_job(fake)["customer"]["customer_uid"]
+    assert job_customer != uid and len(fake.customers) == 2
+
+
+def test_a_deleted_customer_is_not_used(armed, fake, monkeypatch):
+    one_way(monkeypatch)
+    uid = known_customer(fake, is_deleted=True)
+    deliver(armed, fake)
+    assert zuper_job(fake)["customer"]["customer_uid"] != uid
