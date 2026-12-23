@@ -2869,7 +2869,7 @@ export type OwenAiAlert = {
   id: number; job_uid: string; job_number: string | null; rule_id: string; severity: OwenAiAlertSeverity
   title: string; evidence: string | null; action: string | null; status: OwenAiAlertStatus
   resolution: string | null; times_seen: number; first_seen_at: string | null; last_seen_at: string | null
-  closed_at: string | null
+  closed_at: string | null; customer?: string | null
 }
 export type OwenAiAlerts = { alerts: OwenAiAlert[]; open_counts: Record<OwenAiAlertSeverity, number> }
 export const owenAiAlerts = (status: OwenAiAlertStatus = 'open', jobUid?: string) => {

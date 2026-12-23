@@ -21,6 +21,10 @@ from . import config
 
 SEVERITIES = ("urgent", "today", "watch")
 RANK = {s: i for i, s in enumerate(SEVERITIES)}
+# Rules the owner switched off: never raised, whatever the audit finds.
+RETIRED_RULES = {
+    "SF-PROP-04": "proposal follow-up missed; the owner does not want it (2026-12-23)",
+}
 DISMISS_DAYS = 7                  # a dismissed job+rule stays quiet this long unless it worsens
 
 
@@ -72,6 +76,8 @@ def raise_alert(db: Session, *, job_uid: str, job_number: str | None, rule_id: s
         raise ValueError("job_uid, rule_id and title are required")
     if severity not in SEVERITIES:
         raise ValueError("severity must be one of %s" % ", ".join(SEVERITIES))
+    if rule_id in RETIRED_RULES:
+        return {"new": False, "suppressed": True, "retired": True, "rule_id": rule_id}
     now = _now()
     a = db.scalars(select(OwenAiAlert).where(
         OwenAiAlert.job_uid == job_uid, OwenAiAlert.rule_id == rule_id,
@@ -155,6 +161,9 @@ def tool_report_issue(args: dict) -> str:
         return "ERROR: %s" % exc
     finally:
         db.close()
+    if a.get("retired"):
+        return ("Not raised: %s is retired (%s). Do not report it under another rule_id." % (
+            a["rule_id"], RETIRED_RULES[a["rule_id"]]))
     if a.get("suppressed"):
         return ("Not raised: Owen dismissed %s on #%s recently (%s)." % (
             a["rule_id"], a["job_number"] or a["job_uid"], a["resolution"]))

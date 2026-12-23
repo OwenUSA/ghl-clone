@@ -93,7 +93,11 @@ function AlertCard({ a, onOpenJob, opening, onDismiss, dismissing, dismissError 
       minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <SeverityChip severity={a.severity} />
-        <span style={{ fontSize: 13, fontWeight: 600, color: INK }}>Job #{a.job_number ?? '?'}</span>
+        {a.customer && (
+          <span style={{ fontSize: 14, fontWeight: 600, color: INK, wordBreak: 'break-word' }}>{a.customer}</span>
+        )}
+        <span style={{ fontSize: 13, fontWeight: a.customer ? 400 : 600, color: a.customer ? MUTED : INK }}>
+          Job #{a.job_number ?? '?'}</span>
         <span style={{ fontSize: 11, color: MUTED, fontFamily: MONO }} title="Audit rule">{a.rule_id}</span>
       </div>
       <div style={{ fontSize: 14, color: INK, marginTop: 6, lineHeight: '20px', wordBreak: 'break-word' }}>{a.title}</div>

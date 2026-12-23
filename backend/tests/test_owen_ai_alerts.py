@@ -17,7 +17,15 @@ from zoneinfo import ZoneInfo
 import pytest
 from app.auth import mint_api_token
 from app.main import app
-from app.models import AiAlert, OwenAiAlert, OwenAiMessage, OwenAiThread, Role, User
+from app.models import (
+    AiAlert,
+    DispatchJob,
+    OwenAiAlert,
+    OwenAiMessage,
+    OwenAiThread,
+    Role,
+    User,
+)
 from app.owen_ai import agent, alerts, runner
 from fastapi.testclient import TestClient
 
@@ -89,6 +97,17 @@ def test_a_dismissed_alert_stays_quiet_unless_it_gets_worse(db, owner):
         "severity": "today", "title": "x", "evidence": "y"})
     worse = _raise(db, severity="urgent")
     assert worse["new"] is True and worse["status"] == "open"
+
+
+def test_a_retired_rule_is_never_raised(db, owner):
+    # The owner does not want "proposal not followed up" (2026-12-23), even as urgent.
+    assert _raise(db, rule="sf-prop-04", severity="urgent").get("suppressed") is True
+    said = alerts.tool_report_issue({
+        "job_uid": "uid-1", "job_number": "801", "rule_id": "SF-PROP-04",
+        "severity": "urgent", "title": "x", "evidence": "y"})
+    assert "retired" in said
+    assert db.query(OwenAiAlert).count() == 0 and bells(db) == 0
+    assert _raise(db, rule="SF-PROP-02")["new"] is True      # never sent: still reported
 
 
 def test_settle_resolves_only_what_the_audit_did_not_find_again(db, owner):
@@ -184,11 +203,14 @@ def test_a_sweep_audits_each_job_fresh_owner_first_then_summarises(db, owner):
 def test_alerts_api_is_the_owners_only_and_dismiss_closes(db, owner):
     _, heads = owner
     a = _raise(db, severity="urgent")
-    _raise(db, rule="SF-W", severity="watch")
+    _raise(db, rule="SF-W", severity="watch", job="uid-2")
+    db.add(DispatchJob(job_uid="uid-1", job_number="801", customer_name="Test Customer"))
+    db.commit()
     c = TestClient(app)
     assert c.get("/api/owen-ai/alerts", headers=heads["admin"]).status_code == 404
     got = c.get("/api/owen-ai/alerts", headers=heads["owner"]).json()
     assert [x["severity"] for x in got["alerts"]] == ["urgent", "watch"]
+    assert [x["customer"] for x in got["alerts"]] == ["Test Customer", None]
     assert got["open_counts"] == {"urgent": 1, "today": 0, "watch": 1}
     r = c.post("/api/owen-ai/alerts/%d/dismiss" % a["id"], json={"why": "called already"},
                headers=heads["owner"])
