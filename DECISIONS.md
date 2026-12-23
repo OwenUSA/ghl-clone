@@ -8616,3 +8616,22 @@ are from 2023-2025.
   that root-only folder. The API mounts the copy and the gallery read-only.
 - **Access is Dispatch's** (ADMIN, unrestricted DISPATCHER). A job whose card is on a hidden
   pipeline does not exist: absent from the list, 404 by key, 404 for its pictures.
+
+## AMENDMENT (2026-12-23): an AHS order from a customer Zuper already has (amends 2026-09-28)
+
+**Found:** seven emailed work orders (cards 590, 625, 659, 669, 687, 751, 760) were refused by Zuper
+with "Customer Already Exists" / "Email should be unique". The send looked for the customer only by
+its CRM Contact ID; these customers were in Zuper since 2026-09-17 without that contact's id. The
+team made the jobs by hand, so no order is known to be lost.
+
+**Decided:** before creating the customer, the one-way mirror's send looks for the same person
+(`zapi.find_same_customer`): two of email, phone and full name must agree, checked on the record
+itself. The job is created under that customer. Measured on the seven: one match each, all three
+facts agreeing.
+- **Still the same three POSTs.** The existing customer is never changed: no PUT, nothing sent.
+- The contact is linked to it only when the phone agrees and no other contact holds the link (four
+  of the seven had a second contact). Otherwise only the job uses it, so Zuper's older phone never
+  replaces the one AHS just sent.
+- **One fact alone is not the same person** (a household, a shared mailbox). Zuper may still refuse
+  such an order; the card then shows "failed" with the reason, as before.
+- **Do not press Send to Zuper on the seven old cards.** It would now succeed and make a second job.

@@ -93,6 +93,40 @@ def find_customers_by_crm_id(crm_id: int) -> list[dict]:
     return found
 
 
+def find_same_customer(*, email: str | None, phone: str | None,
+                       name: str | None) -> tuple[dict | None, bool]:
+    """The customer Zuper ALREADY has for this person, and whether the phone agrees
+    (2026-12-23). Zuper refuses a second customer with the same email ("Email should be
+    unique"), so an AHS order from a repeat customer has to use the first one.
+
+    Two of the three facts - email, phone, full name - must agree: one alone is a household, a
+    shared mailbox or a namesake. The keyword filter only narrows the list; every fact is
+    checked here. Among several, the most facts win, then the oldest record. Reads only."""
+    from .mapping import last10
+    mail, ten = (email or "").strip().lower(), last10(phone)
+    ten = ten if len(ten or "") == 10 else None          # a fragment matches strangers
+    who = " ".join((name or "").lower().split())
+    found: dict[str, tuple[int, bool, dict]] = {}
+    for keyword in (mail, ten):
+        for rec in customers({"filter.keyword": keyword}) if keyword else ():
+            uid = str(rec.get("customer_uid") or "")
+            if not uid or uid in found or is_deleted(rec):
+                continue
+            numbers = rec.get("customer_contact_no")
+            numbers = numbers.values() if isinstance(numbers, dict) else ()
+            same_phone = bool(ten) and ten in {last10(str(v)) for v in numbers if v}
+            theirs = " ".join(("%s %s" % (rec.get("customer_first_name") or "",
+                                          rec.get("customer_last_name") or "")).lower().split())
+            same_mail = bool(mail) and mail == str(rec.get("customer_email") or "").strip().lower()
+            facts = same_phone + same_mail + (bool(who) and theirs == who)
+            if facts >= 2:
+                found[uid] = (facts, same_phone, rec)
+    if not found:
+        return None, False
+    best = min(found.values(), key=lambda f: (-f[0], str(f[2].get("created_at") or "")))
+    return best[2], best[1]
+
+
 # ------------------------------------------------------------------ categories and statuses
 
 def categories() -> list[dict]:

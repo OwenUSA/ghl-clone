@@ -484,9 +484,43 @@ def ensure_zuper(ctx: Ctx, kind: str, crm_id: int | None) -> str | None:
         return None
     m = mapping.mapping_for(ctx.db, kind, crm_id)
     if m is None or m.state != "linked" or not m.zuper_uid:
+        if kind == "contact" and config.pull_only() and not is_read_only():
+            known = _known_customer(ctx, crm_id, m)
+            if known:
+                return known
         push(ctx, kind, crm_id)
         m = mapping.mapping_for(ctx.db, kind, crm_id)
     return m.zuper_uid if m and m.state == "linked" else None
+
+
+def _known_customer(ctx: Ctx, contact_id: int, m: ZuperMapping | None) -> str | None:
+    """The one-way mirror's send (an AHS email) for a person Zuper already has (2026-12-23):
+    that customer's uid, so the job goes under it instead of being refused with "Email should be
+    unique". Nothing on the Zuper customer is changed.
+
+    The contact is linked to it only when the phone agrees and no other contact holds the link
+    (one Zuper customer links to one contact). Otherwise the job alone uses the uid: linking
+    would copy Zuper's older phone over the one AHS just sent."""
+    db = ctx.db
+    c = db.get(Contact, contact_id)
+    if c is None or (m is not None and m.state == "deleted"):
+        return None
+    record, same_phone = zapi.find_same_customer(
+        email=c.email, phone=c.phone, name="%s %s" % (c.first_name or "", c.last_name or ""))
+    if record is None:
+        return None
+    uid = str(record["customer_uid"])
+    ctx.count("existing_customer")
+    log.info("AHS email: contact %s is already Zuper customer %s", contact_id, uid)
+    if same_phone and mapping.mapping_by_uid(db, "customer", uid) is None:
+        if m is None:
+            m = ZuperMapping(crm_type="contact", crm_id=contact_id, zuper_type="customer")
+            db.add(m)
+        m.zuper_uid, m.state, m.base = uid, "linked", None
+        db.flush()
+        reconcile(ctx, "contact", c, m, record)
+        db.commit()
+    return uid
 
 
 def _job_body(ctx: Ctx, o: Opportunity, view: dict) -> dict:

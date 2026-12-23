@@ -753,7 +753,9 @@ NEW column "Got a job from AHS"; each field carries its Zuper group. **Since 202
 same `POST /jobs` — Zuper adds none to an API-created job by itself; refused = the job is made
 again without them. The CRM's AHS pipeline still mirrors AHS - Inspection. See the 2026-09-28,
 2026-11-06 and 2026-11-25 amendments in `DECISIONS.md`;
-`tests/test_ahs_email_creates_job.py` pins it.
+`tests/test_ahs_email_creates_job.py` pins it. **Since 2026-12-23** a
+person Zuper already has (two of email / phone / full name agree, `zapi.find_same_customer`) gets the
+job under THAT customer, which is never changed.
 
 **Six regional boards (2026-09-24)** — Miami / Sarasota repair, roof replacement and gutters —
 are in `mapping.MIRROR_ONLY_CATEGORIES`: `mirror --phase boards` makes a CRM pipeline for each

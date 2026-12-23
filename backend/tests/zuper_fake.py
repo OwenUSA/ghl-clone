@@ -156,7 +156,8 @@ class FakeZuper:
             out = [r for r in out if datetime.fromisoformat(r["updated_at"]) >= moment]
         keyword = params.get("filter.keyword")
         if keyword:
-            out = [r for r in out if keyword in json.dumps(r)]
+            # Case-insensitive, as the live search is (measured 2026-12-23).
+            out = [r for r in out if keyword.lower() in json.dumps(r).lower()]
         job_uid = params.get("filter.job_uid")
         if job_uid:
             out = [r for r in out if r.get("job_uid") == job_uid]
@@ -307,6 +308,12 @@ class FakeZuper:
 
     def create_customer(self, params, body) -> httpx.Response:
         data = dict(body["customer"])
+        # The live account refuses a second customer with the same email (measured on seven AHS
+        # orders, 2026-10-28 .. 12-07).
+        email = str(data.get("customer_email") or "").strip().lower()
+        if email and any(str(c.get("customer_email") or "").strip().lower() == email
+                         for c in self.customers.values() if not c.get("is_deleted")):
+            return self.error("Email should be unique")
         uid = self.uid("cus")
         data.update(customer_uid=uid, created_at=self.tick(), updated_at=iso(self.clock),
                     is_deleted=False, updated_by={"user_uid": "u-sync"})
