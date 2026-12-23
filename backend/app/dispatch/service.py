@@ -79,8 +79,10 @@ def store_items(db: Session, items: list[rules.Item], now: datetime,
             # Written by a feed (an AHS authorization), not by these rules. It closes when the
             # job has moved on — a visit on the calendar, or past the AHS columns, or closed —
             # or after FED_DAYS; until then it is kept urgent once due (review 2026-10-01).
+            # Never for an item about the customer (rules.OUTLIVES_JOB): 152 customer issues had
+            # been closed that way within minutes, unseen (2026-12-23).
             j = jobs_by_uid.get(r.job_uid) if r.job_uid else None
-            moved_on = j is not None and (
+            moved_on = j is not None and r.kind not in rules.OUTLIVES_JOB and (
                 not j.is_open or j.board == c.REPAIR_BOARD or (
                     c.aware(j.scheduled_start) is not None and
                     c.aware(j.scheduled_start) >= now - timedelta(hours=12) and

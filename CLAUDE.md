@@ -798,7 +798,8 @@ in `DECISIONS.md`.
   `--commit` keeps what it found).
 - **Rules are pure** (`rules.py`, `tests/test_dispatch_rules.py`). An item's `key` names its
   evidence; Done / Wrong stand until NEW evidence makes a new item; an open item the rules stop
-  finding is `resolved`.
+  finding is `resolved`. A finished column must be named in `config.CLOSED` (by name, never by
+  Zuper's status type); items about the customer (`rules.OUTLIVES_JOB`) never close with the job.
 - **Zuper Connect is still denylisted.** `client.connect_read` allows exactly the call-history
   search and call details; nothing else on that host.
 - **The bell rings once per event** (`dispatch_events`); the first pass after a deploy rings

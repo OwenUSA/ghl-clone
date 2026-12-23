@@ -8635,3 +8635,20 @@ facts agreeing.
 - **One fact alone is not the same person** (a household, a shared mailbox). Zuper may still refuse
   such an order; the card then shows "failed" with the reason, as before.
 - **Do not press Send to Zuper on the seven old cards.** It would now succeed and make a second job.
+
+## AMENDMENT (2026-12-23): Dispatch - finished Simple Flow jobs are closed; customer issues outlive the job
+
+**Found:** "Job Completed" and "Job Cancelled" were not in `dispatch.config.CLOSED`, so 130 finished
+jobs counted as open and held 119 items asking for nothing real ("gone quiet", "Zuper not updated").
+Closing them alone would have hidden 22 customer issues: a pass closed any fed item once its job was
+closed, on the repair board, or had a visit booked. 152 customer issues had already been closed that
+way within ten minutes of opening.
+
+**Decided:**
+- Both columns are in `CLOSED`, by NAME. Not by Zuper's status type: "Repair Complete" is typed
+  COMPLETED and still waits for its satisfaction call and invoice.
+- `rules.OUTLIVES_JOB` (`customer_issue`, `low_rating`, `payment_due`, `ai_change_request`): a pass
+  never closes these because of the job. Their own agent, a person, or the 14-day limit does. The AHS
+  authorizations and `missing_docs` close with the job as before.
+- The 152 already closed are not reopened.
+- Not done here: six other new Simple Flow columns are still unknown to Dispatch and the planner.
