@@ -233,19 +233,20 @@ function Compare({ d }: { d: AccountingDetail }) {
 
 function FactForm({ name, value, situations, busy, onSave, onClear }: { name: string; value: unknown
   situations: Record<string, string>; busy: boolean; onSave: (v: unknown) => void; onClear?: () => void }) {
-  const pay = Array.isArray(value) && name === 'agreed_pay'
-    ? (value as { technician: string; amount: number }[]).map((a) => `${a.technician} ${a.amount}`).join(', ') : null
+  const who = name === 'agreed_pay' ? 'technician' : name === 'extras' ? 'name' : null
+  const pay = Array.isArray(value) && who
+    ? (value as Record<string, string | number>[]).map((a) => `${a[who]} ${a.amount}`).join(', ') : null
   const [text, setText] = useState(pay ?? (Array.isArray(value) ? value.join(', ') : value == null ? '' : String(value)))
   const choices = name === 'situation' ? Object.entries(situations)
     : name === 'option' ? ['GOOD', 'BETTER', 'BEST'].map((o) => [o, o]) : null
   const submit = () => {
-    if (name !== 'agreed_pay') return onSave(text)
+    if (!who) return onSave(text)
     onSave(text.split(',').map((part) => {
       const m = part.trim().match(/^(.*?)\s*\$?([\d.]+)$/)
-      return { technician: m?.[1] ?? part.trim(), amount: m?.[2] ?? null }
+      return { [who]: m?.[1] ?? part.trim(), amount: m?.[2] ?? null }
     }))
   }
-  const hint = name === 'agreed_pay' ? 'Quinton 950, Santos 300' : name.endsWith('_by') ? 'Antonio, Marx' : ''
+  const hint = name === 'agreed_pay' ? 'Quinton 950, Santos 300' : name === 'extras' ? 'Plywood Replacement 1200' : name.endsWith('_by') ? 'Antonio, Marx' : ''
   return (
     <form style={{ display: 'flex', gap: 8, marginTop: 6, maxWidth: 520 }} onSubmit={(e) => { e.preventDefault(); submit() }}>
       {choices ? (

@@ -4,6 +4,7 @@ the CRM's own tables. Never the AHS portal."""
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -28,6 +29,10 @@ PAGE_CHARS = 38_000                    # under the size at which the CLI refuses
 PROPOSALS_MAX = 8
 PROPOSAL_TEXT_MAX = 12_000
 DOSSIER_CHARS = 90_000
+PARTS = "Materials / Parts"            # Zuper's expense category
+ASSIGNED = re.compile(
+    r'^assigned (.+?) (?:from .+? to job |to job via Appointment |to Appointment )')
+UNASSIGNED = re.compile(r'^unassigned (?:user )?(.+?) from ')
 TEXT_PAGES = 10                        # 50 texts each
 
 
@@ -83,6 +88,60 @@ def _plain(value: Any, out: list[str]) -> None:
             _plain(v, out)
 
 
+def assignments(rows: list[tuple[datetime, str]]) -> list[str]:
+    """Zuper's log -> who was on the job, from when to when (New York). This is how a visit's
+    technician is known when nobody says the name (2026-12-23): `facts` checks that the visit's
+    day is inside it."""
+    on: dict[str, datetime] = {}
+    spans: list[tuple[datetime, str, str]] = []
+    for at, message in rows:
+        m = ASSIGNED.match(message or "")
+        if m:
+            on.setdefault(m[1], at)
+            continue
+        m = UNASSIGNED.match(message or "")
+        if m and m[1] in on:
+            start = on.pop(m[1])
+            spans.append((start, m[1], str(dossier.et(at))))
+    spans += [(start, name, "now") for name, start in on.items()]
+    return ["[assigned in Zuper] %s: %s to %s" % (name, dossier.et(start), end)
+            for start, name, end in sorted(spans)]
+
+
+def _expenses(r: dossier.Reader, uid: str) -> list[str]:
+    """What was bought for this job. `filter.job` is the one filter Zuper honours; the row's own
+    job is checked anyway."""
+    out, total, n = [], rules.Decimal(0), 0
+    for e in zc.rows_of(r.get("/expenses", {"filter.job": uid, "count": 100, "page": 1})):
+        if e.get("is_deleted") or (e.get("job") or {}).get("job_uid") != uid:
+            continue
+        kind = (e.get("expense_category") or {}).get("category_name")
+        amount = rules.money(e.get("expense_amount")) or rules.Decimal(0)
+        out.append("[expense in Zuper] %s %s (%s): %s - %s" % (
+            str(dossier.et(e.get("expense_date")))[:10], e.get("expense_title"), kind,
+            rules.usd(amount), e.get("description") or ""))
+        if kind == PARTS:
+            total, n = total + amount, n + 1
+    if n:
+        out.append("[parts in Zuper's expenses] total %s, %d expense%s" % (
+            rules.usd(total), n, "" if n == 1 else "s"))
+    return out
+
+
+def _invoice_lines(r: dossier.Reader, invoices: list[dict]) -> list[str]:
+    """The dossier has only an invoice's total; an extra agreed on site is a line of its own."""
+    out = []
+    for i in invoices:
+        if not i.get("uid") or str(i.get("status")) in ("CANCELED", "ARCHIVED", "DRAFT"):
+            continue
+        rec = zc.data_of(r.get("/invoice/" + i["uid"]))
+        for li in rec.get("line_items") or rec.get("products") or []:
+            out.append("[invoice %s line] %s: quantity %s, %s" % (
+                i.get("number"), li.get("name") or li.get("product_name"), li.get("quantity"),
+                rules.usd(rules.money(li.get("total")) or rules.Decimal(0))))
+    return out
+
+
 def _proposals(r: dossier.Reader, uids: list[str], parts: list[str]) -> None:
     for uid in uids[:PROPOSALS_MAX]:
         rec = zc.data_of(r.get("/estimate/" + uid))
@@ -121,6 +180,12 @@ def gather(db: Session, job: str, now: datetime | None = None) -> dict:
         unread.append("proposal texts: " + zc.sentence(exc))
     for i in d.get("invoices") or []:
         parts.append("[invoice] " + _j(i))
+    for name, read in (("invoice lines", lambda: _invoice_lines(r, d.get("invoices") or [])),
+                       ("expenses", lambda: _expenses(r, uid))):
+        try:
+            parts += read()
+        except zc.ZuperError as exc:
+            unread.append("%s: %s" % (name, zc.sentence(exc)))
     commissions: list[dict] = []
     try:
         commissions = commissions_of(r, uid)
@@ -194,9 +259,10 @@ def _zuper_texts(r: dossier.Reader, phones: list[str], since: datetime, unread: 
 def _crm(db: Session, uid: str, number: str, phones: list[str], now: datetime) -> list[str]:
     """What the CRM keeps: who was assigned and when, notes, AHS emails, whole call transcripts,
     and what a person loaded."""
-    parts = []
-    for a in db.scalars(select(DispatchActivity).where(DispatchActivity.job_uid == uid)
-                        .order_by(DispatchActivity.at)):
+    log = list(db.scalars(select(DispatchActivity).where(DispatchActivity.job_uid == uid)
+                          .order_by(DispatchActivity.at)))
+    parts = assignments([(a.at, a.message or "") for a in log])
+    for a in log:
         parts.append("[Zuper log] %s %s%s: %s" % (
             dossier.et(a.at), a.user_name or "?", " (our script)" if a.automatic else "",
             a.message or ""))

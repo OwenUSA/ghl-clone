@@ -106,6 +106,9 @@ SPECS = (
              "ahs_authorized": _fact("ahs_authorized", _NUMBER),
              "option": _fact("option", {"type": "string", "enum": list(rules.TIERS)}),
              "customer_amount": _fact("customer_amount", _NUMBER),
+             "extras": _fact("extras", {"type": "array", "items": {
+                 "type": "object", "properties": {"name": _TEXT, "amount": _NUMBER},
+                 "required": ["name", "amount"]}}),
              "parts_cost": _fact("parts_cost", _NUMBER),
              "days_worked": _fact("days_worked", _NUMBER),
              "agreed_pay": _fact("agreed_pay", {"type": "array", "items": {
