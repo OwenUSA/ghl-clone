@@ -33,12 +33,11 @@ TRIP = Decimal(100)
 # The owner: do not touch these jobs.
 EXCLUDED = {"355", "722", "753"}
 
-PER_LEAK = {"Antonio": Decimal(350), "Marx": Decimal(350)}
+PER_LEAK = {"Antonio": Decimal(350), "Marx": Decimal(350), "Rodolfo": Decimal(350)}
 INSPECTED_ONLY = {"Antonio": Decimal(50), "Marx": Decimal(50), "Quinton": Decimal(75),
                   "Shawn": Decimal(100)}
 QUINTON_BASE = Decimal(350)
 QUINTON_THRESHOLD = Decimal(1575)
-RODOLFO_REPAIR = Decimal(350)
 SANTOS_DAY = Decimal(300)
 NO_COMMISSION = {"Owen", "Luis", "Marian"}
 
@@ -179,13 +178,6 @@ def _pay_one(out: Expected, f: dict, name: str, repaired: bool, inspected: bool,
         if n:
             out.pay(name, PER_LEAK[name] * n, "%d leak%s repaired at %s" % (
                 n, "" if n == 1 else "s", usd(PER_LEAK[name])))
-    elif repaired and name == "Rodolfo":
-        if (customer_total(f) or 0) > 0:
-            out.ask("agreed_pay", "Rodolfo gets %s for the repair, but there is no rule for his "
-                                  "share of the customer's %s. What is his total?"
-                    % (usd(RODOLFO_REPAIR), usd(customer_total(f))))
-        else:
-            out.pay(name, RODOLFO_REPAIR, "repair")
     elif inspected and not repaired and name in INSPECTED_ONLY:
         out.pay(name, INSPECTED_ONLY[name], "inspection only")
     else:
