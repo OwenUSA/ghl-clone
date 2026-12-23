@@ -260,7 +260,8 @@ def differences(exp: Expected, lines: list[dict], commissions: list[dict]) -> li
             out.append({"kind": "add_line", "text": 'Add line "%s", quantity 1, %s' % (
                 w["name"], price)})
         elif len(got) > 1 or _total(got[0]) != money(w["price"]) or money(got[0].get("qty")) != 1:
-            now = " + ".join("%g x %s" % (li.get("qty") or 0, usd(money(li.get("price")) or Decimal(0)))
+            now = " + ".join("%g x %s" %
+                             (li.get("qty") or 0, usd(money(li.get("price")) or Decimal(0)))
                              for li in got)
             out.append({"kind": "change_line", "text": 'Change line "%s" from %s to 1 x %s' % (
                 w["name"], now, price)})
