@@ -20,9 +20,12 @@ const TEXT = 'rgb(71,84,103)'
 
 const noSubscribe = () => () => {}
 
-export function CallRecordingPlayer({ src, knownDuration }: {
+export function CallRecordingPlayer({ src, knownDuration, autoStart, onEnded }: {
   src: string
   knownDuration?: number | null
+  /** Start by itself when this turns true: the next call in AI Agents → Calls. */
+  autoStart?: boolean
+  onEnded?: () => void
 }) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const [player, setPlayer] = useState<CallPlayer | null>(null)
@@ -37,6 +40,12 @@ export function CallRecordingPlayer({ src, knownDuration }: {
     setPlayer(p)
     return () => p.destroy()
   }, [src, knownDuration])
+
+  useEffect(() => {
+    if (!player || !autoStart) return
+    const { status } = player.getState()
+    if (status === 'idle' || status === 'paused') player.toggle()
+  }, [player, autoStart])
 
   const state = useSyncExternalStore(
     player ? player.subscribe : noSubscribe,
@@ -54,7 +63,7 @@ export function CallRecordingPlayer({ src, knownDuration }: {
   const active = state.status === 'playing' || state.status === 'loading'
   return (
     <div className="mt-2 flex items-center gap-2">
-      <audio ref={audioRef} preload="none" />
+      <audio ref={audioRef} preload="none" onEnded={onEnded} />
       <button
         type="button"
         onClick={() => player?.toggle()}

@@ -19,11 +19,12 @@ export function canOpenAiAgents(user: AiUser | null | undefined): boolean {
 
 export const isAiAdmin = (user: AiUser | null | undefined) => !!user && user.role === 'ADMIN'
 
-export type AiTab = 'overview' | 'agents' | 'knowledge' | 'templates' | 'activity' | 'numbers' | 'logs'
+export type AiTab = 'overview' | 'agents' | 'knowledge' | 'templates' | 'activity' | 'calls' | 'numbers' | 'logs'
 
 /** The module's tabs. Phone numbers and Agent Logs are not drawn for a dispatcher (both are
     ADMIN-only on the server — decision 18 of 2026-10-06 for the numbers). Overview and Activity
-    (2026-10-21) are the agent registry: everyone in the module reads them. */
+    (2026-10-21) are the agent registry: everyone in the module reads them. Calls (2026-12-18) is
+    every call a voice agent answered, with its recording — everyone in the module, as on a thread. */
 export function aiTabs(user: AiUser | null | undefined): { key: AiTab; label: string }[] {
   if (!canOpenAiAgents(user)) return []
   const tabs: { key: AiTab; label: string }[] = [
@@ -32,6 +33,7 @@ export function aiTabs(user: AiUser | null | undefined): { key: AiTab; label: st
     { key: 'knowledge', label: 'Knowledge Base' },
     { key: 'templates', label: 'Templates' },
     { key: 'activity', label: 'Activity' },
+    { key: 'calls', label: 'Calls' },
   ]
   if (isAiAdmin(user)) tabs.push({ key: 'numbers', label: 'Phone numbers' }, { key: 'logs', label: 'Agent Logs' })
   return tabs

@@ -8654,3 +8654,14 @@ way within ten minutes of opening.
 - Not done here: eight Simple Flow columns are still unknown to Dispatch and the planner (New
   Dispatch, Waiting on Customer, Inspection Booked, Inspection Done, AHS Submission, Repair Booked,
   Collecting Balance, Special Projects).
+
+## AMENDMENT (2026-12-23): AI Agents → Calls - every call the Retell agent answered, to listen to
+
+The recordings were only inside each customer's thread. `GET /api/ai/calls` (`app/ai/calls.py`) lists
+them from contact AND number-only threads, newest first, with the thread's own player.
+
+- **Opens on `recorded=true`:** calls Retell answered that have a recording. A failed call's recording
+  is the caller's voicemail, not the agent, so it is left out; untick the box to see every agent call.
+- **The next recording starts by itself** (a box on the page, on by default), page after page. Nothing
+  is loaded before Play. A browser that wants a tap first leaves the recording ready, not "unavailable".
+- **Who:** the module's audience (ADMIN, unrestricted DISPATCHER). Reads only; no migration.

@@ -1888,6 +1888,31 @@ export const aiRuns = (params: {
 }
 export const aiRun = (id: number) => get<AiRunDetail>(`/api/ai/runs/${id}`)
 
+/** One call a voice agent answered (AI Agents → Calls, 2026-12-18; app/ai/calls.py). `key` is
+    unique across both thread kinds; `thread_key` is the inbox row ("c12" contact / "n3" number). */
+export type AiCallRow = {
+  key: string; thread_key: string; contact_id: number | null
+  caller_name: string | null; caller_phone: string | null
+  occurred_at: string; direction: string; call_status: string | null
+  duration_seconds: number | null; recording_url: string | null; transcript: string | null
+  agent: string | null; outcome: string | null; ai_call: AiCall
+}
+export type AiCallTotals = { calls: number; seconds: number; cost_cents: number | null; cost_known: number }
+export const aiCalls = (params: {
+  agent?: string; outcome?: string; since?: string; until?: string; q?: string
+  recorded?: boolean; page?: number; page_size?: number
+}) => {
+  const sp = new URLSearchParams()
+  if (params.recorded) sp.set('recorded', 'true')
+  for (const k of ['agent', 'outcome', 'since', 'until', 'q'] as const) {
+    const v = (params[k] ?? '').trim()
+    if (v) sp.set(k, v)
+  }
+  sp.set('page', String(params.page ?? 1))
+  sp.set('page_size', String(params.page_size ?? 25))
+  return get<Page<AiCallRow> & { agents: string[]; totals: AiCallTotals }>(`/api/ai/calls?${sp}`)
+}
+
 export type AiMetrics = {
   days: number; runs: number
   per_day: { day: string; runs: number; cost: string | null; cost_unknown_runs: number }[]

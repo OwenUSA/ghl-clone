@@ -659,6 +659,11 @@ Retell** — owen-main holds the key; `tests/retell_guard.py` refuses any retell
   second confirmation (owen-main's 409).
 - The thread shows Retell's summary, cost and "Retell v<n>" (`ai_call`); a live AI call is also a
   desktop notification once (`lib/desktopAlerts.ts` `showCall`). See DECISIONS.md, 2026-10-06.
+- **AI Agents → Calls** (2026-12-18): every call an agent answered, newest first, from contact AND
+  number-only threads (`GET /api/ai/calls`, `app/ai/calls.py`; `GET /api/calls` reads contact threads
+  only) — player, Retell summary, transcript, "Open conversation"; filters agent / outcome / dates /
+  search; by default only calls Retell answered with a recording, and the next one plays by itself.
+  Module audience (`api.VIEW`), reads only. `uv run python -m tests.browser_ai_calls`.
 - **The office is texted after every AI call** (`app/ai_call_notify.py`, job `ai_call_notify`) —
   the ONE exception to "no automatic texts", because it is INTERNAL: recipients ONLY from
   `AI_CALL_NOTIFY_NUMBERS` (empty = off), a number any contact holds is refused, never the
