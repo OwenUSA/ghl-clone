@@ -34,7 +34,8 @@ TRIP = Decimal(100)
 EXCLUDED = {"355", "722", "753"}
 
 PER_LEAK = {"Antonio": Decimal(350), "Marx": Decimal(350)}
-INSPECTED_ONLY = {"Antonio": Decimal(50), "Marx": Decimal(50), "Quinton": Decimal(75)}
+INSPECTED_ONLY = {"Antonio": Decimal(50), "Marx": Decimal(50), "Quinton": Decimal(75),
+                  "Shawn": Decimal(100)}
 QUINTON_BASE = Decimal(350)
 QUINTON_THRESHOLD = Decimal(1575)
 RODOLFO_REPAIR = Decimal(350)
