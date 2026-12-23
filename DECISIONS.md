@@ -8678,9 +8678,9 @@ that did not equal the invoice. Built inside Owen AI (its runner, its readers), 
 - **What Zuper has now is never evidence for itself:** lines, total and commissions are kept out of
   what Claude reads, and only compared afterwards.
 - **Rules are pure** (`accounting/rules.py`), from the owner's handoff of 2026-12-23. What they do not
-  settle is a question, never a default: Quinton on Retail or with more than one leak, Rodolfo's
-  upgrade share, Shawn repairing, Fernando / Robbie, several repairers, Santos on two jobs in a day.
-  (Shawn: $100 for each inspection, answered the same day.)
+  settle is a question, never a default: Quinton on Retail or with more than one leak, Shawn repairing, Fernando / Robbie, several repairers, Santos on two jobs in a day.
+  (Answered the same day: Shawn $100 for each inspection; Rodolfo $350 per leak, with no share of
+  what the customer pays, from #905: $700 for 2 leaks.)
 - **It works out who went** when nobody says a name: the technician assigned on the visit's own day, if
   nobody else was (`facts._assignment` checks the day against Zuper's log). Parts come from Zuper's
   expenses (`filter.job` is the one filter it honours; no expense is not $0). An extra agreed on site
