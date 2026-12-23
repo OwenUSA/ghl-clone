@@ -40,6 +40,9 @@ PASS_SECONDS = 300
 REREAD_AFTER = timedelta(hours=4)       # a busy job is not read again on every small change
 RECHECK_AFTER = timedelta(hours=1)
 RECHECK_MAX = 15                        # jobs compared with Zuper again in one pass
+LINE_FACTS = {None, "situation", "ahs_authorized", "customer_amount", "option"}
+PAY_FACTS = {None, "situation", "ahs_authorized", "customer_amount", "inspected_by", "repaired_by",
+             "leaks_repaired", "parts_cost", "days_worked", "agreed_pay"}
 SETTLED = ("question", "ready", "approved", "matches")
 PROMPT = ("Accounting read of job #{number} (job_uid {uid}). Follow the job-accounting skill: read "
           "every page of accounting_evidence, look at the loaded pictures, then call "
@@ -122,7 +125,12 @@ def decide(db: Session, a: JobAccount) -> None:
                        % u} for u in z.get("unread") or []]
     a.expected = {"lines": exp.lines, "commissions": exp.commissions}
     a.questions = questions
-    a.differences = rules.differences(exp, z.get("lines") or [], z.get("commissions") or [])
+    # What a question leaves open is not calculated yet, so it is never called wrong in Zuper:
+    # #863's first read said "Remove Quinton commission" only because his pay was still a question.
+    open_facts = {q["fact"] for q in questions}
+    a.differences = [d for d in rules.differences(exp, z.get("lines") or [],
+                                                  z.get("commissions") or [])
+                     if not open_facts & (PAY_FACTS if "commission" in d["kind"] else LINE_FACTS)]
     before = a.state
     if f.get("situation") == "in_progress":
         a.state, a.differences = "in_progress", []
@@ -142,7 +150,12 @@ def _cross_checks(db: Session, a: JobAccount, f: dict, person: dict, z: dict) ->
     """Two sources that disagree are a question, unless a person already settled the fact."""
     out = []
     paid = rules.money(f.get("customer_amount"))
-    if "customer_amount" not in person and paid is not None and f["situation"] == "repaired":
+    accepted = [rules.money(x) for x in z.get("accepted") or []]
+    billed = sum((rules.money(x) or rules.Decimal(0)) for x in z.get("billed") or [])
+    # Two proposals signed, one by mistake (#863): settled when the invoice and one of them agree.
+    agreed = len(accepted) > 1 and paid in accepted and billed == paid
+    if "customer_amount" not in person and paid is not None and not agreed \
+            and f["situation"] == "repaired":
         for label, amounts in (("accepted proposal", z.get("accepted")),
                                ("invoice", z.get("billed"))):
             total = sum((rules.money(x) or rules.Decimal(0)) for x in amounts or [])
