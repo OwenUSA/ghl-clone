@@ -58,6 +58,11 @@ FED_KINDS = frozenset({"ahs_approved", "ahs_items_updated", "ai_change_request",
                        "missing_docs", "report_ready", "payment_due",
                        "customer_issue", "low_rating",
                        "weather_visit", "weather_leak", "weather_storm"})
+# Fed items about the CUSTOMER, not the job's progress (2026-12-23): a leak after the repair, a
+# low rating, money due, a caller's request. The job closing, being on the repair board or having
+# a visit booked does not answer them, so a pass never closes one for that — their own agent or
+# a person does (or FED_DAYS).
+OUTLIVES_JOB = frozenset({"customer_issue", "low_rating", "payment_due", "ai_change_request"})
 
 
 @dataclass

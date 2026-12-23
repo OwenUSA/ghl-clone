@@ -27,6 +27,7 @@ SIMPLE_FLOW_BOARD = "AHS Simple Flow"
 SF_NEW, SF_INSPECTION_DAY = "Got a job from AHS", "Day of Inspection"
 SF_PROPOSAL, SF_HANDOFF, SF_REPAIR_DAY = "Proposal Creation", "Handoff Meeting", "Repair Day"
 SF_SPECIAL, SF_QUALITY, SF_DONE = "Special Cases", "Quality Call", "Job Completed"
+SF_CANCELLED = "Job Cancelled"
 SIMPLE_FLOW_STAGES = (SF_NEW, SF_INSPECTION_DAY, SF_PROPOSAL, SF_HANDOFF, SF_REPAIR_DAY,
                       SF_SPECIAL, SF_QUALITY, SF_DONE)
 BOARDS = (INSPECTION_BOARD, REPAIR_BOARD, RETAIL_BOARD, SIMPLE_FLOW_BOARD)
@@ -38,7 +39,10 @@ OTHER_PIPELINES = ("Miami Retail Repair", "Miami Retail Roof Replacement", "Miam
 ACTIVE_BOARDS = (SIMPLE_FLOW_BOARD, RETAIL_BOARD, *OTHER_PIPELINES)
 IGNORED_BOARDS = ("Inspection TEST",)
 
-CLOSED = {"Paid", "Cancelled", "Estimate Declined", "Review Received"}
+# Finished: nothing left to do on the job. By NAME, never by Zuper's status type: "Repair
+# Complete" is typed COMPLETED too, and still waits for its satisfaction call and invoice.
+# AHS Simple Flow's two last columns since 2026-12-23 (130 finished jobs were counted open).
+CLOSED = {"Paid", "Cancelled", "Estimate Declined", "Review Received", SF_DONE, SF_CANCELLED}
 
 # A job nobody has spoken to yet.
 FIRST_CONTACT = {
