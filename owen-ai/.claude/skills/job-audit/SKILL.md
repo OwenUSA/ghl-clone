@@ -1,6 +1,6 @@
 ---
 name: job-audit
-description: Audit one AHS Simple Flow job against the playbook and record every process failure as an alert (customer not called, visit not confirmed the day before, proposal not sent or not followed up, deposit missing, quality call not made, promise not kept, hold nobody is working...). Use for scheduled audits, and when Owen asks "is anything wrong with #N", "audit the board", "qué falta en este trabajo".
+description: Audit one AHS Simple Flow job against the playbook and record every process failure as an alert (customer not called, visit not confirmed the day before, proposal not sent, deposit missing, quality call not made, promise not kept, hold nobody is working...). Use for scheduled audits, and when Owen asks "is anything wrong with #N", "audit the board", "qué falta en este trabajo".
 ---
 
 # Job audit

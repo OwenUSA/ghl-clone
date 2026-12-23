@@ -20,6 +20,7 @@ from .. import auth
 from ..db import get_db
 from ..frontdoor import config as frontdoor_config
 from ..models import (
+    DispatchJob,
     OwenAiAlert,
     OwenAiLeadDraft,
     OwenAiMessage,
@@ -279,7 +280,11 @@ def list_alerts(status: str = "open", job_uid: str | None = None, p: auth.Princi
     counts = dict.fromkeys(alerts.SEVERITIES, 0)
     for a in db.scalars(select(OwenAiAlert).where(OwenAiAlert.status == "open")):
         counts[a.severity] = counts.get(a.severity, 0) + 1
-    return {"alerts": [alerts.out(a) for a in rows], "open_counts": counts}
+    # The customer's name, from the CRM's copy of Zuper: how the owner tells the cards apart.
+    names = dict(db.execute(select(DispatchJob.job_uid, DispatchJob.customer_name).where(
+        DispatchJob.job_uid.in_({a.job_uid for a in rows}))).all())
+    return {"alerts": [{**alerts.out(a), "customer": names.get(a.job_uid)} for a in rows],
+            "open_counts": counts}
 
 
 class Dismiss(BaseModel):
