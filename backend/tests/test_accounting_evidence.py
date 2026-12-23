@@ -27,6 +27,14 @@ class FakeReader:
                              "customer_contact_no": {"mobile": "+15555550101"}},
                 "products": [{"product_id": "AHS-LEAK-REPAIR", "product_name": "AHS - Leak Repair",
                               "quantity": 1, "price": 7777, "total": 7777}]}}
+        if path == "/expenses":
+            assert params["filter.job"] == UID
+            kind = {"category_name": "Materials / Parts"}
+            return {"data": [
+                {"job": {"job_uid": UID}, "expense_title": "Tiles", "expense_amount": 191.37,
+                 "expense_category": kind, "expense_date": "2026-12-04T15:00:00.000Z"},
+                {"job": {"job_uid": "another"}, "expense_title": "Not ours", "expense_amount": 5,
+                 "expense_category": kind}]}
         if path == "/commissions":
             who = {"first_name": "Quinton", "last_name": "Q"}
             return {"data": [
@@ -65,6 +73,8 @@ def test_the_evidence_is_whole_and_never_holds_what_is_being_checked(db, monkeyp
     assert text.count(LONG) >= 2                                   # the note and the text, whole
     assert "assigned Quinton to the job" in text and "parts were $100" in text
     assert "old and wrong" not in text
+    assert "[parts in Zuper's expenses] total $191.37, 1 expense" in text
+    assert "Not ours" not in text
     assert "7777" not in text and "8888" not in text
     assert got["zuper"]["lines"][0]["price"] == 7777
     assert [c["amount"] for c in got["zuper"]["commissions"]] == [8888]     # not the other job's

@@ -26,16 +26,25 @@ paid from this: a fact left out is asked to a person, a wrong fact pays someone 
   days later is usually a new job). `in_progress`: the work is not finished. The Zuper column alone
   proves nothing: jobs are clicked through columns to close them.
 - **inspected_by / repaired_by** — who was PHYSICALLY there: on-the-way texts, notes, what the
-  customer or office says, the Zuper log of who was assigned that day. Being assigned is not proof
-  by itself: people are assigned and removed. Quinton never uses Zuper; Marian uploads his photos,
+  customer or office says. When nobody says a name, WORK IT OUT: find the day of the visit, then quote
+  the whole `[assigned in Zuper]` line of the technician who was on the job that day (code checks
+  the day and that nobody else was assigned). Always save the visit's day too. Trust the assignment
+  unless something says another person went or took over; "looking for another technician" for an
+  EARLIER day does not count once the office rebooked and kept the same person. Say in the summary
+  that it comes from the assignment. Never quote a raw "assigned ... to job" log line. Quinton never uses Zuper; Marian uploads his photos,
   so an uploader's name does not prove who went. "Owen Sub" is Robbie, not Owen.
 - **inspected_on / repaired_on** — the day of the visit (YYYY-MM-DD), not the day a column moved.
-- **leaks_repaired** — separate leaks actually repaired, not photos or places looked at.
+- **leaks_repaired** — separate leaks actually repaired, not photos or places looked at. The
+  technician's note, the calls and the proposal's scope come first. If none gives a number or
+  describes more than one place, quote the intake answer (`"How many leaks?": "1"`).
 - **ahs_authorized** — what AHS authorized for this job: the "AHS Authorized Credit" on the proposal,
   an AHS email or an office note. Never the AHS portal; never a usual amount.
-- **option / customer_amount** — the accepted option and what the customer agreed to pay on top of
-  AHS. 0 only when the evidence says AHS covers everything.
-- **parts_cost** — what the parts cost us, from a receipt, note or message.
+- **option / customer_amount** — the accepted option and what the customer agreed to pay FOR THAT
+  OPTION on top of AHS, without extras. 0 only when the evidence says AHS covers everything.
+- **extras** — anything the customer agreed to pay besides the option (plywood found on site), each
+  with its name and amount copied from its `[invoice ... line]`.
+- **parts_cost** — what the parts cost US: the `[parts in Zuper's expenses]` total, a receipt, a note
+  or a message. No expense is not $0: leave it out.
 - **days_worked** — for Santos: days he worked on this job.
 - **agreed_pay** — only when somebody says what a technician gets for THIS job.
 

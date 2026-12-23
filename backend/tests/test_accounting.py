@@ -381,3 +381,71 @@ def test_a_proven_zero_from_ahs_is_confirmed_by_a_person(db, world):
     assert "$0" in rules.expected(f, ahs=True).questions[0]["text"]
     exp = rules.expected(f, ahs=True, settled={"ahs_authorized": 1})
     assert exp.questions == [] and [li["code"] for li in exp.lines] == ["DTR-CUSTOM-GOOD"]
+
+
+# ------------------------------------------------- it works out who went (2026-12-23, #863, #905)
+
+SPANS = """[assigned in Zuper] Luis Candiales: 2026-12-01 09:00 to now
+[assigned in Zuper] Shawn Choen: 2026-12-08 17:10 to 2026-12-15 17:27
+[assigned in Zuper] Rodolfo Sub: 2026-12-15 17:29 to now
+[assigned in Zuper] Quinton Sub: 2026-12-21 18:25 to 2026-12-23 08:26
+[Zuper log] 2026-12-08 17:10 Marian: assigned Shawn Choen from Subs to job X
+[note] went there on 2026-12-09 and repaired on 2026-12-23"""
+
+
+def went(name, day, quote, text=SPANS):
+    got, _ = facts.check({
+        "inspected_by": {"value": [name], "quote": quote, "source": "log"},
+        "inspected_on": {"value": day, "quote": "went there on 2026-12-09", "source": "note"},
+    }, text)
+    return got["inspected_by"].get("why")
+
+
+def test_the_assignment_on_the_day_of_the_visit_proves_who_went():
+    shawn, rodolfo, quinton = SPANS.splitlines()[1:4]
+    assert went("Shawn", "2026-12-09", shawn) is None
+    assert went("Rodolfo", "2026-12-23", rodolfo) is None              # Quinton left at 8:26 AM
+    assert "2026-12-09" in went("Rodolfo", "2026-12-09", rodolfo)
+    assert went("Quinton", "2026-12-23", quinton)
+    assert "too" in went("Rodolfo", "2026-12-22", rodolfo)             # two people that day
+    assert went("Shawn", "2026-12-09", "assigned Shawn Choen from Subs to job X")
+    got, _ = facts.check({"inspected_by": {"value": ["Shawn"], "quote": shawn, "source": ""}},
+                         SPANS)
+    assert "day" in got["inspected_by"]["why"]                         # no proven day, no proof
+
+
+def test_the_log_becomes_who_was_on_the_job_and_when():
+    t = [datetime(2026, 12, 8, 22, 10, tzinfo=UTC) + timedelta(days=d) for d in (0, 0, 7, 7, 7)]
+    got = evidence.assignments(list(zip(t, (
+        'assigned Shawn Choen to Appointment "#905-1 - A"',
+        'assigned Shawn Choen to job via Appointment "#905-1 - A"',
+        'unassigned user Shawn Choen from the Appointment "#905-1 - A" due to user unassignment',
+        "unassigned Shawn Choen from Sub Contractor 1 to job A",
+        "assigned Rodolfo Sub from Repairs to job A"), strict=True)))
+    assert got == ["[assigned in Zuper] Shawn Choen: 2026-12-08 17:10 to 2026-12-15 17:10",
+                   "[assigned in Zuper] Rodolfo Sub: 2026-12-15 17:10 to now"]
+
+
+def test_an_extra_is_its_own_line_and_matches_zupers_by_name(db, world):
+    """#905: GOOD $1,950 on the proposal, plywood $1,200 agreed on site, invoice $3,150."""
+    f = job(repaired_by=["Owen"], customer_amount=1950, option="GOOD",
+            extras=[{"name": "Plywood Replacement", "amount": 1200}])
+    exp = rules.expected(f, ahs=True)
+    lines = [{"code": "AHS-LEAK-REPAIR", "name": "AHS - Leak Repair", "qty": 1, "price": 1125},
+             {"code": "DTR-CUSTOM-GOOD", "name": "GOOD - Leak Repair", "qty": 1, "price": 1950}]
+    assert [d["text"] for d in rules.differences(exp, lines, [])] == [
+        'Add line "Plywood Replacement", quantity 1, $1,200']
+    lines.append({"code": "L024", "name": "Plywood replacement", "qty": 1, "price": 1200})
+    assert rules.differences(exp, lines, []) == []
+    quoted = {"extras": {"value": [{"name": "Plywood Replacement", "amount": 100}], "source": "i",
+                         "quote": "Plywood Replacement: quantity 1, $100"}}
+    world["text"][0] += "\n[invoice 1 line] Plywood Replacement: quantity 1, $100"
+    world["zuper"].update(accepted=[875], billed=[975])
+    assert read(db, world["a"], {**STATED, **quoted}).state == "ready"
+    assert "customer_amount" in {q["fact"] for q in read(db, world["a"]).questions}  # $975 billed
+
+
+def test_extras_count_in_quintons_total():
+    f = job(repaired_by=["Quinton"], customer_amount=700, option="GOOD", parts_cost=50,
+            extras=[{"name": "Plywood", "amount": 100}])
+    assert pay(rules.expected(f, ahs=True)) == {"Quinton": 500}        # 350 + (1925-1575-50)/2

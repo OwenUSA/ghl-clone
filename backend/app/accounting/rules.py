@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
-VERSION = "2026-12-23.1"               # part of a job's fingerprint: new rules re-check every job
+VERSION = "2026-12-23.2"               # part of a job's fingerprint: new rules re-check every job
 
 SITUATIONS = {
     "in_progress": "Not finished yet",
@@ -79,6 +79,10 @@ class Expected:
     def line(self, code: str, price: Decimal) -> None:
         self.lines.append({"code": code, "name": LINE_NAMES[code], "qty": 1, "price": float(price)})
 
+    def extra(self, name: str, price: Decimal) -> None:
+        # No code: the office picks the product, and it is matched to Zuper's line by its name.
+        self.lines.append({"code": None, "name": name, "qty": 1, "price": float(price)})
+
     def pay(self, technician: str, amount: Decimal, why: str) -> None:
         if amount > 0:
             self.commissions.append({"technician": technician, "amount": float(amount), "why": why})
@@ -123,6 +127,8 @@ def _lines(out: Expected, f: dict, situation: str, ahs: bool, settled: set[str])
                                       "emails, notes or messages: check the AHS portal by hand.")
         else:
             out.line("AHS-TRIP" if amount == TRIP else "AHS-LEAK-REPAIR", amount)
+    for x in f.get("extras") or []:
+        out.extra(x["name"], money(x["amount"]))
     paid, tier = money(f.get("customer_amount")), f.get("option")
     if paid is None:
         out.ask("customer_amount", "How much did the customer agree to pay? Enter 0 if AHS covered "
@@ -174,10 +180,10 @@ def _pay_one(out: Expected, f: dict, name: str, repaired: bool, inspected: bool,
             out.pay(name, PER_LEAK[name] * n, "%d leak%s repaired at %s" % (
                 n, "" if n == 1 else "s", usd(PER_LEAK[name])))
     elif repaired and name == "Rodolfo":
-        if (money(f.get("customer_amount")) or 0) > 0:
+        if (customer_total(f) or 0) > 0:
             out.ask("agreed_pay", "Rodolfo gets %s for the repair, but there is no rule for his "
                                   "share of the customer's %s. What is his total?"
-                    % (usd(RODOLFO_REPAIR), usd(money(f.get("customer_amount")))))
+                    % (usd(RODOLFO_REPAIR), usd(customer_total(f))))
         else:
             out.pay(name, RODOLFO_REPAIR, "repair")
     elif inspected and not repaired and name in INSPECTED_ONLY:
@@ -185,6 +191,15 @@ def _pay_one(out: Expected, f: dict, name: str, repaired: bool, inspected: bool,
     else:
         out.ask("agreed_pay", "There is no pay rule for %s %s. How much was agreed?" % (
             name, "repairing" if repaired else "inspecting"))
+
+
+def customer_total(f: dict) -> Decimal | None:
+    """The option plus every extra: what the customer pays for the whole job."""
+    paid = money(f.get("customer_amount"))
+    if paid is None:
+        return None
+    return paid + sum((money(x["amount"]) or Decimal(0) for x in f.get("extras") or []),
+                      Decimal(0))
 
 
 def _leaks(out: Expected, f: dict) -> int | None:
@@ -203,7 +218,7 @@ def _quinton(out: Expected, f: dict, repaired: bool, inspected: bool, ahs: bool)
         return
     if repaired:
         n = _leaks(out, f)
-        covered, customer = money(f.get("ahs_authorized")), money(f.get("customer_amount"))
+        covered, customer = money(f.get("ahs_authorized")), customer_total(f)
         if n is None or covered is None or customer is None:
             return                                          # the missing fact is already asked
         if n > 1:
@@ -253,7 +268,10 @@ def _total(line: dict) -> Decimal:
 def differences(exp: Expected, lines: list[dict], commissions: list[dict]) -> list[dict]:
     """What a person must change in Zuper so the job has exactly what it should."""
     out: list[dict] = []
-    want, have = _by_code(exp.lines), _by_code(lines)
+    extras = {li["name"].casefold(): li["name"] for li in exp.lines if li["code"] is None}
+    named = [{**li, "code": None, "name": extras[str(li.get("name")).casefold()]}
+             if str(li.get("name")).casefold() in extras else li for li in lines]
+    want, have = _by_code(exp.lines), _by_code(named)
     for code, (w,) in want.items():
         got = have.get(code)
         price = usd(money(w["price"]))

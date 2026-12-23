@@ -40,8 +40,9 @@ PASS_SECONDS = 300
 REREAD_AFTER = timedelta(hours=4)       # a busy job is not read again on every small change
 RECHECK_AFTER = timedelta(hours=1)
 RECHECK_MAX = 15                        # jobs compared with Zuper again in one pass
-LINE_FACTS = {None, "situation", "ahs_authorized", "customer_amount", "option"}
-PAY_FACTS = {None, "situation", "ahs_authorized", "customer_amount", "inspected_by", "repaired_by",
+LINE_FACTS = {None, "situation", "ahs_authorized", "customer_amount", "option", "extras"}
+PAY_FACTS = {None, "situation", "ahs_authorized", "customer_amount", "extras",
+             "inspected_by", "repaired_by",
              "leaks_repaired", "parts_cost", "days_worked", "agreed_pay"}
 SETTLED = ("question", "ready", "approved", "matches")
 PROMPT = ("Accounting read of job #{number} (job_uid {uid}). Follow the job-accounting skill: read "
@@ -153,16 +154,18 @@ def _cross_checks(db: Session, a: JobAccount, f: dict, person: dict, z: dict) ->
     accepted = [rules.money(x) for x in z.get("accepted") or []]
     billed = sum((rules.money(x) or rules.Decimal(0)) for x in z.get("billed") or [])
     # Two proposals signed, one by mistake (#863): settled when the invoice and one of them agree.
-    agreed = len(accepted) > 1 and paid in accepted and billed == paid
+    total_paid = rules.customer_total(f)
+    agreed = len(accepted) > 1 and paid in accepted and billed == total_paid
     if "customer_amount" not in person and paid is not None and not agreed \
             and f["situation"] == "repaired":
-        for label, amounts in (("accepted proposal", z.get("accepted")),
-                               ("invoice", z.get("billed"))):
+        # The proposal is the option alone; the invoice also has the extras agreed later.
+        for label, amounts, said in (("accepted proposal", z.get("accepted"), paid),
+                                     ("invoice", z.get("billed"), total_paid)):
             total = sum((rules.money(x) or rules.Decimal(0)) for x in amounts or [])
-            if amounts and total != paid:
+            if amounts and total != said:
                 out.append({"fact": "customer_amount", "text": (
                     "The %s says %s but the conversations say the customer pays %s. Which is right?"
-                    % (label, rules.usd(total), rules.usd(paid)))})
+                    % (label, rules.usd(total), rules.usd(said)))})
                 break
     if "situation" not in person and z.get("revisit") and f["situation"] != "revisit":
         out.append({"fact": "situation", "text": "Zuper marks this job as a revisit, but it "

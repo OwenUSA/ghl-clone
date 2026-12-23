@@ -8681,6 +8681,10 @@ that did not equal the invoice. Built inside Owen AI (its runner, its readers), 
   settle is a question, never a default: Quinton on Retail or with more than one leak, Rodolfo's
   upgrade share, Shawn repairing, Fernando / Robbie, several repairers, Santos on two jobs in a day.
   (Shawn: $100 for each inspection, answered the same day.)
+- **It works out who went** when nobody says a name: the technician assigned on the visit's own day, if
+  nobody else was (`facts._assignment` checks the day against Zuper's log). Parts come from Zuper's
+  expenses (`filter.job` is the one filter it honours; no expense is not $0). An extra agreed on site
+  (plywood) is its own line, from the invoice, and counts in Quinton's total.
 - A person's fact beats Owen AI's. An approval covers exactly what was on the screen (a hash); new
   facts need a new approval.
 - **Phase 1 writes nothing to Zuper.** The office enters an approved job; the hourly comparison then
