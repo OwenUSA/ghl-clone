@@ -52,6 +52,7 @@ from ..models import (
 from ..phones import format_phone, store_phone
 from . import (
     actions,
+    calls,
     config,
     engine,
     knowledge,
@@ -1257,6 +1258,33 @@ def ai_get_run(run_id: int, db: Session = Depends(get_db), _: auth.Principal = A
     return {**_run_out(r), "steps": [_step_out(s) for s in _steps(db, r.id)],
             "actions": [_step_out(s) for s in _steps(db, r.id) if s.kind == "action"],
             "suggestions": [_suggestion_out(s) for s in suggestions]}
+
+
+@router.get("/calls")
+def ai_list_calls(db: Session = Depends(get_db), agent: str | None = None,
+                  outcome: str | None = None, since: str | None = None,
+                  until: str | None = None, q: str | None = None,
+                  recorded: bool = False,
+                  page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100),
+                  _: auth.Principal = VIEW):
+    """Every call an AI agent answered, on contact and number-only threads alike, newest
+    first (`calls.py`). `agents` lists the agent names in the date window, for the filter;
+    `totals` describes the filtered rows, not just this page. `recorded` keeps only the calls
+    Retell answered that have a recording."""
+    if outcome and outcome not in calls.OUTCOMES:
+        raise HTTPException(400, "outcome must be one of %s" % ", ".join(calls.OUTCOMES))
+    start, end = _parse_day(since, "since"), _parse_day(until, "until")
+    rows = calls.load(db, start.astimezone(UTC) if start else None,
+                      (end + timedelta(days=1)).astimezone(UTC) if end else None)
+    agents = sorted({r["agent"] for r in rows if r["agent"]})
+    rows = [r for r in rows if calls.keep(r, agent=agent, outcome=outcome, q=q,
+                                              recorded=recorded)]
+    total = len(rows)
+    page_rows = rows[(page - 1) * page_size:page * page_size]
+    return {"items": [{**r, "occurred_at": _iso(r["occurred_at"])} for r in page_rows],
+            "total": total, "page": page, "page_size": page_size,
+            "pages": max(1, -(-total // page_size)), "agents": agents,
+            "totals": calls.totals(rows)}
 
 
 @router.get("/metrics")

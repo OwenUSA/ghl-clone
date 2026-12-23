@@ -1269,6 +1269,9 @@ AUDITED = {
         # A voice agent's "Answering calls" switch (phase 2c, 2026-09-25): ADMIN, no
         # customer record — it tells owen-main to activate / deactivate an agent version.
         "ai_set_answering",
+        # Every call an agent answered (2026-12-18, app/ai/calls.py): reads call events on
+        # every thread, so a restricted user is refused before the read like the rest.
+        "ai_list_calls",
         # The agent registry (2026-10-21, app/registry/api.py) — on the same router and gate.
         "registry_overview", "registry_activity", "registry_update_entry",
         "registry_set_level", "registry_set_overall"), "AI_MODULE: restricted refused 403"),

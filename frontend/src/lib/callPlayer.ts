@@ -170,6 +170,9 @@ export function createCallPlayer(
             // A pause() racing the load rejects with AbortError: that is the user
             // pausing, not the recording failing.
             if (err && err.name === 'AbortError') return
+            // The browser wants a tap first (iPhone, when the next call starts by itself):
+            // the recording is fine, so leave it ready to press.
+            if (err && err.name === 'NotAllowedError') { set({ status: 'paused' }); return }
             fail()
           })
         }

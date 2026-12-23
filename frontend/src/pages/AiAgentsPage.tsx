@@ -8,6 +8,7 @@ import { LogsTab } from '../components/ai/LogsTab'
 import { PhoneNumbersTab } from '../components/ai/PhoneNumbersTab'
 import { OverviewTab } from '../components/ai/OverviewTab'
 import { ActivityTab } from '../components/ai/ActivityTab'
+import { CallsTab } from '../components/ai/CallsTab'
 import { PAGE_BG } from '../components/ai/aiUi'
 import type { Me } from '../lib/auth'
 import { aiTabs, canOpenAiAgents, type AiTab } from '../lib/aiAgents'
@@ -15,7 +16,8 @@ import { aiTabs, canOpenAiAgents, type AiTab } from '../lib/aiAgents'
 /**
  * AI Agents (2026-09-15): GoHighLevel's module, phase 1. One header with the shared tab
  * bar (PageTabs, as on every module); Overview (the agent registry, 2026-10-21) · Agents ·
- * Knowledge Base · Templates · Activity · Phone numbers (ADMIN, 2026-10-06) · Agent Logs (ADMIN).
+ * Knowledge Base · Templates · Activity · Calls (2026-12-18) · Phone numbers (ADMIN, 2026-10-06) ·
+ * Agent Logs (ADMIN).
  * Opening an agent replaces the tab's content with its builder.
  */
 export function AiAgentsPage({ user }: { user: Me }) {
@@ -39,6 +41,8 @@ export function AiAgentsPage({ user }: { user: Me }) {
         <OverviewTab user={user} />
       ) : active === 'activity' ? (
         <ActivityTab user={user} />
+      ) : active === 'calls' ? (
+        <CallsTab user={user} />
       ) : active === 'agents' ? (
         <AgentsTab user={user} onOpen={setAgentId} templateToUse={templateToUse}
           onTemplateUsed={() => setTemplateToUse(null)} />

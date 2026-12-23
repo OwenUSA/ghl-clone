@@ -13,7 +13,9 @@
  * that does nothing. The one-line App.tsx change is recorded in
  * .qa/state/oppmodal-blocked.
  */
-export type OpenRecord = (view: string, id: number) => void
+// `key` is the conversation inbox's own row key ("c12" / "n3"), for a thread the id alone cannot
+// name — a number-only thread (App.tsx's openRecord already takes it, for the deep link).
+export type OpenRecord = (view: string, id: number, key?: string) => void
 
 let handler: OpenRecord | null = null
 
@@ -28,6 +30,6 @@ export function canOpenRecords(): boolean {
   return handler !== null
 }
 
-export function openRecord(view: string, id: number): void {
-  handler?.(view, id)
+export function openRecord(view: string, id: number, key?: string): void {
+  handler?.(view, id, key)
 }
