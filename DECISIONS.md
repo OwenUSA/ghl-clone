@@ -8651,4 +8651,6 @@ way within ten minutes of opening.
   never closes these because of the job. Their own agent, a person, or the 14-day limit does. The AHS
   authorizations and `missing_docs` close with the job as before.
 - The 152 already closed are not reopened.
-- Not done here: six other new Simple Flow columns are still unknown to Dispatch and the planner.
+- Not done here: eight Simple Flow columns are still unknown to Dispatch and the planner (New
+  Dispatch, Waiting on Customer, Inspection Booked, Inspection Done, AHS Submission, Repair Booked,
+  Collecting Balance, Special Projects).
