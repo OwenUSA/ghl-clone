@@ -62,7 +62,8 @@ def clean_name(name: str | None, ext: str) -> str:
     return "%s.%s" % (stem, ext)
 
 
-def save(db: Session, thread_id: int, file_name: str | None, data: bytes) -> OwenAiUpload:
+def checked(data: bytes) -> tuple[bytes, str]:
+    """(the bytes to keep, their type), decided by the content. Raises Invalid."""
     if not data:
         raise Invalid("the file is empty")
     if len(data) > MAX_BYTES:
@@ -72,6 +73,11 @@ def save(db: Session, thread_id: int, file_name: str | None, data: bytes) -> Owe
         data, kind = _to_jpeg(data), "image/jpeg"
     if kind not in KEPT_TYPES:
         raise Invalid("only pictures (JPEG, PNG, WebP or HEIC) can be added")
+    return data, kind
+
+
+def save(db: Session, thread_id: int, file_name: str | None, data: bytes) -> OwenAiUpload:
+    data, kind = checked(data)
     sha = hashlib.sha256(data).hexdigest()
     ext = KEPT_TYPES[kind]
     path = folder() / ("%s.%s" % (sha, ext))

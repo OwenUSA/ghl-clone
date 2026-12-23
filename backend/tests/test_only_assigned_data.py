@@ -1305,6 +1305,12 @@ AUDITED = {
     # Job Photos (app/job_photos/api.py, 2026-12-21): Dispatch's rule.
     **dict.fromkeys(("job_photos_list", "job_photos_get", "job_photos_image"),
                     "DISPATCH_VIEW: restricted refused 403"),
+    # Job accounting (app/accounting/api.py, 2026-12-23): technician pay, so ADMIN only.
+    **dict.fromkeys((
+        "accounting_list", "accounting_get", "accounting_check", "accounting_set_facts",
+        "accounting_approve", "accounting_reject", "accounting_add_note",
+        "accounting_add_picture", "accounting_picture", "accounting_remove_input",
+        "accounting_import"), "ADMIN (never restricted)"),
     # Speak instead of type in the AI chats (app/speech.py, 2026-10-22): Dispatch's rule.
     "speech_transcribe": "DISPATCH_VIEW: restricted refused 403",
     # Owen AI (app/owen_ai/api.py, 2026-11-02; proposal drafts 2026-11-09; saved, editable

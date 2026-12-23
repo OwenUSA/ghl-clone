@@ -1,0 +1,351 @@
+"""Job accounting (2026-12-23, app/accounting), by behaviour.
+
+The rule cases are real jobs from the office's file (job numbers only) with what was really paid.
+Pinned besides: a fact counts only when its quote is in the evidence; nothing is saved before every
+page is read; a person's fact wins; an approval covers exactly what was seen; nothing is written to
+Zuper; only an ADMIN sees it.
+"""
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from app.accounting import evidence, facts, rules, service, tools
+from app.auth import mint_api_token
+from app.main import app
+from app.models import DispatchJob, JobAccount, JobAccountInput, OwenAiMessage, Role, User
+from app.owen_ai import agent, runner
+from app.owen_ai import tools as owen_tools
+from fastapi.testclient import TestClient
+
+NOW = datetime(2026, 12, 28, 15, 0, tzinfo=UTC)
+
+
+def job(**kw):
+    return {"situation": "repaired", "leaks_repaired": 1, "inspected_by": ["Owen"],
+            "ahs_authorized": 1125, "customer_amount": 0, **kw}
+
+
+def pay(exp):
+    out = {}
+    for c in exp.commissions:
+        out[c["technician"]] = round(out.get(c["technician"], 0) + c["amount"], 2)
+    return out
+
+
+# ------------------------------------------------------------------------------ the rules
+
+@pytest.mark.parametrize("number, f, ahs, want", [
+    ("863", job(repaired_by=["Quinton"], inspected_by=["Quinton"], inspected_on="2026-12-01",
+                repaired_on="2026-12-02", customer_amount=2375, option="GOOD", parts_cost=191.37),
+     True, {"Quinton": 1291.81}),
+    ("750", job(repaired_by=["Quinton"], customer_amount=2600, option="BEST", parts_cost=336.20),
+     True, {"Quinton": 1256.90}),
+    ("916", job(repaired_by=["Quinton"], ahs_authorized=1000, customer_amount=200, option="GOOD"),
+     True, {"Quinton": 350}),                          # under $1,575: parts do not matter
+    ("882", job(repaired_by=["Marx"], inspected_by=["Antonio"], customer_amount=1850,
+                option="BETTER"), True, {"Marx": 350, "Antonio": 50}),
+    ("836", job(situation="inspection_only", inspected_by=["Antonio"]), True, {"Antonio": 50}),
+    ("two leaks", job(repaired_by=["Antonio"], inspected_by=["Antonio"], leaks_repaired=2), True,
+     {"Antonio": 700}),
+    ("the owner's example", job(repaired_by=["Quinton"], ahs_authorized=1100, customer_amount=800,
+                                option="GOOD", parts_cost=100), True, {"Quinton": 462.50}),
+    ("737", job(repaired_by=["Santos"], days_worked=1), True, {"Santos": 300}),
+    ("a callback", job(situation="revisit", repaired_by=["Antonio"], ahs_authorized=None),
+     True, {}),
+])
+def test_pay_is_what_was_really_paid(number, f, ahs, want):
+    exp = rules.expected(f, ahs=ahs)
+    assert exp.questions == [], number
+    assert pay(exp) == want, number
+
+
+@pytest.mark.parametrize("f, ahs, fact", [
+    (job(repaired_by=["Quinton"], customer_amount=2375, option="GOOD"), True, "parts_cost"),
+    (job(repaired_by=["Quinton"], leaks_repaired=2), True, "agreed_pay"),
+    (job(repaired_by=["Quinton"], customer_amount=1300, option="GOOD"), False, "agreed_pay"),
+    (job(repaired_by=["Quinton", "Santos"], days_worked=1), True, "agreed_pay"),
+    (job(repaired_by=["Shawn"]), True, "agreed_pay"),
+    (job(repaired_by=["Owen Sub"]), True, "agreed_pay"),
+    (job(repaired_by=["Rodolfo"], customer_amount=1500, option="BETTER"), True, "agreed_pay"),
+    (job(repaired_by=["Santos"]), True, "days_worked"),
+    (job(repaired_by=["Antonio"], leaks_repaired=None), True, "leaks_repaired"),
+    (job(repaired_by=["Antonio"], ahs_authorized=None), True, "ahs_authorized"),
+    (job(repaired_by=["Antonio"], customer_amount=500), True, "option"),
+    (job(repaired_by=[]), True, "repaired_by"),
+    ({}, True, "situation"),
+])
+def test_what_the_rules_do_not_settle_is_a_question(f, ahs, fact):
+    assert fact in [q["fact"] for q in rules.expected(f, ahs=ahs).questions]
+
+
+def test_agreed_pay_beats_the_rule_and_owen_earns_no_commission():
+    exp = rules.expected(job(repaired_by=["Shawn", "Owen"],
+                             agreed_pay=[{"technician": "Shawn", "amount": 400}]), ahs=True)
+    assert pay(exp) == {"Shawn": 400} and exp.questions == []
+
+
+@pytest.mark.parametrize("f, ahs, codes", [
+    (job(repaired_by=["Owen"], customer_amount=875, option="GOOD"), True,
+     [("AHS-LEAK-REPAIR", 1125), ("DTR-CUSTOM-GOOD", 875)]),
+    (job(repaired_by=["Owen"], ahs_authorized=100), True, [("AHS-TRIP", 100)]),       # 915
+    (job(situation="inspection_only"), True, [("AHS-TRIP", 100)]),
+    (job(situation="cancelled_before_visit"), True, []),
+    (job(situation="revisit", ahs_authorized=None), True, []),
+    (job(repaired_by=["Owen"], customer_amount=2000, option="BEST", ahs_authorized=None), False,
+     [("DTR-CUSTOM-BEST", 2000)]),
+])
+def test_line_items(f, ahs, codes):
+    exp = rules.expected(f, ahs=ahs)
+    assert [(li["code"], li["price"]) for li in exp.lines] == codes and exp.questions == []
+
+
+def test_differences_name_the_doubled_line_the_old_code_and_the_wrong_pay():
+    exp = rules.expected(job(repaired_by=["Antonio"], customer_amount=875, option="GOOD"), ahs=True)
+    lines = [{"code": "AHS-LEAK-REPAIR", "name": "AHS - Leak Repair", "qty": 1, "price": 1125},
+             {"code": "DTR-CUSTOM-GOOD", "name": "GOOD - Leak Repair", "qty": 2, "price": 875},
+             {"code": "AHS-TILE-01", "name": "Roof Inspection and Assessment", "qty": 1,
+              "price": 100}]
+    got = {d["kind"]: d["text"] for d in rules.differences(
+        exp, lines, [{"technician": "Antonio Brown", "amount": 50}])}
+    assert set(got) == {"change_line", "remove_line", "change_commission"}
+    assert "$50 to $350" in got["change_commission"]
+    good = [{**lines[0]}, {**lines[1], "qty": 1}]
+    assert rules.differences(exp, good, [{"technician": "Antonio Brown", "amount": 350}]) == []
+
+
+# ------------------------------------------------------------------------------ the proof
+
+EVIDENCE = ('[note] Marian: Antonio repaired 1 leak on Dec 3.\n[proposal] AHS Authorized Credit '
+            '$1,125\n[Zuper text] customer: ok I accept the "GOOD" one for $875')
+
+
+def test_only_a_real_quote_holding_the_amount_or_name_proves_a_fact():
+    got, asked = facts.check({
+        "repaired_by": {"value": ["Antonio"], "quote": "Antonio repaired 1 leak", "source": "note"},
+        "ahs_authorized": {"value": 1125, "quote": "AHS Authorized Credit $1,125", "source": "p"},
+        "customer_amount": {"value": 785, "quote": "accept the GOOD one for $875", "source": "t"},
+        "parts_cost": {"value": 90, "quote": "parts were $90", "source": "call"},
+        "inspected_by": {"value": ["Marx"], "quote": "Antonio repaired 1 leak", "source": "note"},
+        "days_worked": {"value": 1, "quote": "", "source": "picture 4"},
+    }, EVIDENCE)
+    assert {k for k, f in got.items() if f["proof"] == "quote"} == {"repaired_by", "ahs_authorized"}
+    assert {q["fact"] for q in asked} == {"customer_amount", "parts_cost", "inspected_by",
+                                          "days_worked"}
+    assert set(facts.values(got, {})) == {"repaired_by", "ahs_authorized"}      # the rest unused
+    assert facts.values(got, {"parts_cost": {"value": 80.0}})["parts_cost"] == 80.0
+
+
+@pytest.mark.parametrize("name, value", [("leaks_repaired", 1.5), ("leaks_repaired", 0),
+                                         ("option", "GREAT"), ("repaired_on", "last week"),
+                                         ("ahs_authorized", -5), ("nonsense", 1),
+                                         ("agreed_pay", [{"technician": "Marx", "amount": None}])])
+def test_an_impossible_value_is_refused(name, value):
+    with pytest.raises(facts.Bad):
+        facts.clean(name, value)
+
+
+# ------------------------------------------------------------------------- one job, end to end
+
+STATED = {
+    "situation": {"value": "repaired", "quote": "Antonio repaired 1 leak", "source": "note"},
+    "repaired_by": {"value": ["Antonio"], "quote": "Antonio repaired 1 leak", "source": "note"},
+    "inspected_by": {"value": ["Antonio"], "quote": "Antonio repaired 1 leak", "source": "note"},
+    "leaks_repaired": {"value": 1, "quote": "repaired 1 leak on Dec 3", "source": "note"},
+    "ahs_authorized": {"value": 1125, "quote": "AHS Authorized Credit $1,125", "source": "p"},
+    "option": {"value": "GOOD", "quote": 'I accept the "GOOD" one', "source": "text"},
+    "customer_amount": {"value": 875, "quote": "GOOD one for $875", "source": "text"},
+}
+RIGHT = [{"code": "AHS-LEAK-REPAIR", "name": "AHS - Leak Repair", "qty": 1, "price": 1125.0},
+         {"code": "DTR-CUSTOM-GOOD", "name": "GOOD - Leak Repair", "qty": 1, "price": 875.0}]
+
+
+@pytest.fixture()
+def world(db, monkeypatch, tmp_path):
+    for k, v in {"ACCOUNTING_ENABLED": "true", "OWEN_AI_ENABLED": "true",
+                 "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat-test", "OWEN_AI_PICTURE_DIR": str(tmp_path),
+                 "ACCOUNTING_SINCE": "2026-12-20"}.items():
+        monkeypatch.setenv(k, v)
+    zuper = {"lines": RIGHT[:1], "commissions": [], "unread": [], "revisit": False,
+             "accepted": [875], "billed": []}
+    monkeypatch.setattr(evidence, "gather", lambda db, uid, now=None: {
+        "job": {"uid": uid, "number": "900", "board": "AHS Simple Flow", "stage": "Job Completed",
+                "customer": "Ana Test"}, "zuper": dict(zuper), "text": world_text[0],
+        "unread": []})
+    world_text = [EVIDENCE]
+    heads = {}
+    for role in (Role.ADMIN, Role.DISPATCHER):
+        u = User(email="%s@dtr.test" % role.value, name=role.value.title(), role=role)
+        db.add(u)
+        db.flush()
+        plain, tok = mint_api_token(u, name="t")
+        db.add(tok)
+        heads[role] = {"Authorization": "Bearer " + plain}
+    a = JobAccount(job_uid="uid-900", job_number="900", board="AHS Simple Flow")
+    db.add(a)
+    db.commit()
+    return {"a": a, "heads": heads, "zuper": zuper, "text": world_text, "client": TestClient(app)}
+
+
+def read(db, a, stated=STATED):
+    """One turn of the runner, with Claude replaced by the two tool calls it makes."""
+    service.ask_read(db, a)
+
+    def turn(prompt, session_id, note):
+        assert session_id is None and "#900" in prompt
+        assert agent.allowed_tools() == agent.BUILTIN_TOOLS + list(owen_tools.ACCOUNTING_TOOL_NAMES)
+        n = int(tools.accounting_evidence(1).split(" of ")[1].split(".")[0])
+        for p in range(2, n + 1):
+            tools.accounting_evidence(p)
+        return agent.TurnResult(text=tools.save_job_accounting({"facts": stated, "summary": "ok"}),
+                                session_id="s-1")
+    assert runner.run_once(db, turn)
+    db.expire_all()
+    return db.get(JobAccount, a.id)
+
+
+def test_read_approve_and_match(db, world):
+    a = read(db, world["a"])
+    assert a.state == "ready" and a.questions == []
+    assert [d["text"] for d in a.differences] == [
+        'Add line "GOOD - Leak Repair", quantity 1, $875', "Add Antonio commission $350"]
+    c, h = world["client"], world["heads"][Role.ADMIN]
+    url = "/api/accounting/%d" % a.id
+    assert c.post(url + "/approve", json={"seen": "stale"}, headers=h).status_code == 409
+    seen = c.get(url, headers=h).json()["seen"]
+    assert c.post(url + "/approve", json={"seen": seen}, headers=h).json()["state"] == "approved"
+    # A person enters it in Zuper: the next comparison says so.
+    db.expire_all()
+    a.zuper = {**a.zuper, "lines": RIGHT,
+               "commissions": [{"technician": "Antonio B", "amount": 350}]}
+    service.decide(db, a)
+    assert a.state == "matches" and a.differences == []
+
+
+def test_new_facts_after_an_approval_need_a_new_approval(db, world):
+    a = read(db, world["a"])
+    service.approve(db, a, 1, service.approval_hash(a))
+    service.set_facts(db, a, {"leaks_repaired": 2}, 1)
+    assert a.state == "ready" and a.expected["commissions"][0]["amount"] == 700
+
+
+def test_nothing_is_saved_before_every_page_is_read(db, world, monkeypatch):
+    monkeypatch.setattr(evidence, "PAGE_CHARS", 60)
+    with service.reading("uid-900"):
+        tools.accounting_evidence(1)
+        assert "read every page" in tools.save_job_accounting({"facts": STATED, "summary": ""})
+    db.expire_all()
+    assert world["a"].facts is None
+    assert read(db, world["a"]).state == "ready"
+
+
+def test_disagreement_an_unread_source_and_a_missing_proof_ask_a_person(db, world):
+    world["zuper"].update(accepted=[900], unread=["quo: unavailable"])
+    a = read(db, world["a"], {**STATED, "leaks_repaired": {"value": 1, "quote": "never said this",
+                                                           "source": "call"}})
+    assert a.state == "question"
+    text = " ".join(q["text"] for q in a.questions)
+    assert "$900" in text and "quo" in text and "Leaks repaired" in text
+    service.set_facts(db, a, {"customer_amount": 875, "leaks_repaired": 1}, 1)
+    assert [q["fact"] for q in a.questions] == [None]                  # only the unread source
+
+
+def test_a_rejection_is_read_next_time_and_a_silent_turn_is_an_error(db, world):
+    a = read(db, world["a"])
+    service.reject(db, a, 1, "Marx did the repair")
+    assert "Marx did the repair" in db.query(JobAccountInput).one().text
+    service.ask_read(db, a)
+    runner.run_once(db, lambda *x: agent.TurnResult(text="", session_id=None, error="no answer"))
+    db.expire_all()
+    assert a.error == "no answer" and a.facts is not None              # the last read is kept
+
+
+def test_santos_two_jobs_on_one_day_is_a_question(db, world):
+    f = {"situation": "repaired", "repaired_by": ["Santos"], "repaired_on": "2026-12-22",
+         "inspected_by": ["Owen"], "days_worked": 1, "ahs_authorized": 1000, "customer_amount": 0}
+    b = JobAccount(job_uid="uid-901", job_number="901", board="AHS Simple Flow")
+    db.add(b)
+    db.commit()
+    service.set_facts(db, world["a"], f, 1)
+    assert world["a"].state == "ready"
+    service.set_facts(db, b, f, 1)
+    assert b.state == "question" and "#900" in b.questions[0]["text"]
+
+
+# ------------------------------------------------------------------------------ the live pass
+
+def dispatch_job(db, number, status="Job Completed", days=1, board="AHS Simple Flow"):
+    db.add(DispatchJob(job_uid="uid-" + number, job_number=number, board=board, status=status,
+                       status_since=NOW - timedelta(days=days), zuper_updated_at="1", phones=[]))
+    db.commit()
+
+
+def test_the_pass_reads_finished_recent_jobs_once_until_they_change(db, world, monkeypatch):
+    monkeypatch.setattr(service, "recheck", lambda db, now: 0)
+    for args in (("910",), ("911", "New Dispatch"), ("912", "Job Completed", 40), ("355",),
+                 ("913", "Paid", 1, "Retail")):
+        dispatch_job(db, *args)
+    assert service.live_pass(db, NOW)["asked"] == 2
+    assert {m.job_uid for m in db.query(OwenAiMessage)} == {"uid-910", "uid-913"}
+    assert service.live_pass(db, NOW)["asked"] == 0                    # already asked
+    for a in db.query(JobAccount).filter(JobAccount.job_uid.in_(["uid-910", "uid-913"])):
+        a.read_at, a.facts, a.asked_at = NOW, {}, NOW
+    db.query(OwenAiMessage).update({"status": "done"})
+    db.commit()
+    later = NOW + timedelta(hours=5)
+    assert service.live_pass(db, later)["asked"] == 0                  # nothing changed
+    db.query(DispatchJob).filter_by(job_uid="uid-910").update({"zuper_updated_at": "2"})
+    db.commit()
+    assert service.live_pass(db, later)["asked"] == 1
+
+
+def test_off_or_over_the_daily_limit_asks_nothing(db, world, monkeypatch):
+    dispatch_job(db, "910")
+    monkeypatch.setenv("ACCOUNTING_DAILY_READS", "0")
+    assert service.live_pass(db, NOW)["asked"] == 0
+    monkeypatch.setenv("ACCOUNTING_DAILY_READS", "5")
+    monkeypatch.setenv("ACCOUNTING_ENABLED", "false")
+    assert service.live_pass(db, NOW)["asked"] == 0
+    r = world["client"].post("/api/accounting/check", json={"job_number": "900"},
+                             headers=world["heads"][Role.ADMIN])
+    assert r.status_code == 409 and db.query(OwenAiMessage).count() == 0
+
+
+# --------------------------------------------------------------------- loading and access
+
+def test_the_jobs_file_loads_by_job_and_a_newer_one_replaces_it(db, world):
+    c, h = world["client"], world["heads"][Role.ADMIN]
+
+    def load(text, commit):
+        return c.post("/api/accounting/import", params={"commit": commit}, headers=h,
+                      files={"file": ("jobs.md", text.encode(), "text/markdown")})
+    one = "# Jobs\n\n- Ana Test — #900 — 12/1 — parts $100\n- Bo — #901 — 12/2 — none\nother"
+    assert load(one, False).json() == {"jobs": 2, "new_or_changed": 2, "saved": False}
+    assert db.query(JobAccountInput).count() == 0
+    load(one, True)
+    assert load(one, True).json()["new_or_changed"] == 0
+    load(one.replace("$100", "$120"), True)
+    db.expire_all()
+    assert [i.text for i in evidence.inputs(db, "900")] == ["Ana Test — #900 — 12/1 — parts $120"]
+    assert load("nothing", False).status_code == 422
+
+
+def test_a_picture_is_kept_shown_and_named_to_owen_ai(db, world):
+    c, h = world["client"], world["heads"][Role.ADMIN]
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+    r = c.post("/api/accounting/inputs/picture", headers=h,
+               data={"job_number": "#900", "text": "tiles"},
+               files={"file": ("a.png", png, "image/png")})
+    assert r.status_code == 200, r.text
+    assert c.get(r.json()["url"], headers=h).content == png
+    line = [p for p in evidence._crm(db, "uid-900", "900", [], NOW) if "picture" in p]
+    assert "tiles" in line[0] and str(service.picture_dir()) in line[0]
+    bad = c.post("/api/accounting/inputs/picture", headers=h, data={"job_number": "900"},
+                 files={"file": ("a.png", b"not a picture", "image/png")})
+    assert bad.status_code == 422
+
+
+def test_only_an_admin_and_no_other_turn_has_the_tools(db, world):
+    c, h = world["client"], world["heads"][Role.DISPATCHER]
+    assert c.get("/api/accounting", headers=h).status_code == 403
+    assert c.get("/api/accounting/%d" % world["a"].id, headers=h).status_code == 403
+    assert not set(owen_tools.ACCOUNTING_TOOL_NAMES) & set(owen_tools.TOOL_NAMES)
+    assert tools.accounting_evidence(1).startswith("ERROR")

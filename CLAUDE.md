@@ -1190,3 +1190,18 @@ job it belongs to. **Read-only, and it never calls CompanyCam, Zuper or Workiz.*
   `ops/job-photos-build.sh` (`--index` = seconds, no thumbnails) after a new Workiz export or a
   topped-up copy. A picture without a thumbnail still shows: the API makes it on the spot.
 - `uv run python -m tests.browser_job_photos` (from `backend/`) drives the page in headless Chromium.
+
+## Job accounting (2026-12-23)
+
+`backend/app/accounting/` (read `__init__.py` first) and **Job accounting** in the left menu, ADMIN
+only. Owen AI reads one finished job (kind `accounting`, a fresh session with only
+`accounting_evidence` and `save_job_accounting`) and saves FACTS with exact quotes; `rules.py` (pure)
+turns them into the line items and technician pay; the page shows what differs in Zuper, asks what is
+not proven, and an admin approves. **Nothing is written to Zuper.**
+
+- Off unless `ACCOUNTING_ENABLED=true` (API and owen_ai containers); registry action `report` on
+  `owen_ai`. `ACCOUNTING_SINCE`, `ACCOUNTING_DAILY_READS`.
+- A pay rule changes only in `rules.py`, with a real paid job as its test. Never add a default where
+  the owner has not decided: `ask` instead.
+- "Load the jobs file" reads the office's .md: REAL customer data, never in the repo.
+- Tests: `test_accounting.py`, `test_accounting_evidence.py`; `python -m tests.browser_accounting`.

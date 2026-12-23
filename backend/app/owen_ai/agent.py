@@ -33,7 +33,23 @@ def audit_only():
         _AUDIT.reset(token)
 
 
+# Set while one job is read for its accounting (2026-12-23): only the accounting tools.
+_ACCOUNTING: contextvars.ContextVar[bool] = contextvars.ContextVar("owen_ai_accounting",
+                                                                  default=False)
+
+
+@contextlib.contextmanager
+def accounting_only():
+    token = _ACCOUNTING.set(True)
+    try:
+        yield
+    finally:
+        _ACCOUNTING.reset(token)
+
+
 def allowed_tools() -> list[str]:
+    if _ACCOUNTING.get():
+        return BUILTIN_TOOLS + list(tools.ACCOUNTING_TOOL_NAMES)
     return BUILTIN_TOOLS + list(tools.AUDIT_TOOL_NAMES if _AUDIT.get() else tools.TOOL_NAMES)
 
 

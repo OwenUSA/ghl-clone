@@ -3015,6 +3015,74 @@ class OwenAiUpload(Base):
         DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 
+class JobAccount(Base):
+    """What one Zuper job's line items and technician pay should be, with the proof (2026-12-23,
+    app/accounting). `facts`: what Owen AI stated, each with its quote and whether code found the
+    quote in `evidence`; `person_facts`: what a person set, which always wins. `expected`,
+    `differences` and `questions` are calculated by app/accounting/rules.py. Nothing here is
+    written to Zuper. state: waiting | reading | in_progress | question | ready | approved |
+    matches | excluded | error."""
+    __tablename__ = "job_accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_uid: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    job_number: Mapped[str | None] = mapped_column(String(40), index=True)
+    customer_name: Mapped[str | None] = mapped_column(String(200))
+    board: Mapped[str | None] = mapped_column(String(120))
+    stage: Mapped[str | None] = mapped_column(String(120))
+    state: Mapped[str] = mapped_column(String(12), default="waiting", server_default="waiting",
+                                       index=True)
+    facts: Mapped[dict | None] = mapped_column(NullableJSONType)
+    person_facts: Mapped[dict | None] = mapped_column(NullableJSONType)
+    proof_questions: Mapped[list | None] = mapped_column(NullableJSONType)
+    summary: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[str | None] = mapped_column(Text)
+    pages_read: Mapped[list | None] = mapped_column(NullableJSONType)
+    zuper: Mapped[dict | None] = mapped_column(NullableJSONType)    # lines, commissions, ... now
+    expected: Mapped[dict | None] = mapped_column(NullableJSONType)
+    differences: Mapped[list | None] = mapped_column(NullableJSONType)
+    questions: Mapped[list | None] = mapped_column(NullableJSONType)
+    fingerprint: Mapped[str | None] = mapped_column(String(64))
+    error: Mapped[str | None] = mapped_column(Text)
+    asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by_id: Mapped[int | None] = mapped_column(Integer)
+    approved_hash: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class JobAccountInput(Base):
+    """What a person loaded about a job for its accounting: a note, or a picture (parts, a
+    receipt, an agreement). Kept by job number, so it may be loaded before the job is read."""
+    __tablename__ = "job_account_inputs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_number: Mapped[str] = mapped_column(String(40), index=True)
+    source: Mapped[str] = mapped_column(String(12), default="note", server_default="note")
+    text: Mapped[str | None] = mapped_column(Text)          # source: note | picture | file
+    file_name: Mapped[str | None] = mapped_column(String(200))
+    content_type: Mapped[str | None] = mapped_column(String(40))
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    created_by_id: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now())
+    removed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class JobAccountEvent(Base):
+    """What happened to a job's accounting: read, corrected, approved, rejected, matched...
+    Append-only: the record of who decided what, and what Owen AI got wrong."""
+    __tablename__ = "job_account_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(Integer, index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    user_id: Mapped[int | None] = mapped_column(Integer)
+    detail: Mapped[dict | None] = mapped_column(NullableJSONType)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
 class OwenAiReport(Base):
     """An after-inspection report Owen AI made for one Zuper job (2026-11-12,
     app/owen_ai/saved_reports.py). Everything in it can be changed after it is made — on the
