@@ -33,6 +33,10 @@ paid from this: a fact left out is asked to a person, a wrong fact pays someone 
   EARLIER day does not count once the office rebooked and kept the same person. Say in the summary
   that it comes from the assignment. Never quote a raw "assigned ... to job" log line. Quinton never uses Zuper; Marian uploads his photos,
   so an uploader's name does not prove who went. "Owen Sub" is Robbie, not Owen.
+- **repaired_by means EVERYONE who did repair work on this job, on any visit** (someone who finished the
+  tiles counts). If more than one person worked on it, never save only the last one: name them all
+  with one quote that has every name, or leave `repaired_by` out, so a person is asked. Put who did
+  what, and on which day, in the summary.
 - **inspected_on / repaired_on** — the day of the visit (YYYY-MM-DD), not the day a column moved.
 - **leaks_repaired** — separate leaks actually repaired, not photos or places looked at. The
   technician's note, the calls and the proposal's scope come first. If none gives a number or
