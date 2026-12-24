@@ -1305,6 +1305,12 @@ AUDITED = {
     # Job Photos (app/job_photos/api.py, 2026-12-21): Dispatch's rule.
     **dict.fromkeys(("job_photos_list", "job_photos_get", "job_photos_image"),
                     "DISPATCH_VIEW: restricted refused 403"),
+    # WhatsApp groups (app/whatsapp/api.py, 2026-12-23): Dispatch's rule; choosing a group and
+    # seeing a private one are ADMIN. Pinned by tests/test_whatsapp.py.
+    **dict.fromkeys((
+        "whatsapp_sync_state", "whatsapp_choose_group", "whatsapp_sync_messages",
+        "whatsapp_sync_media", "whatsapp_groups", "whatsapp_messages", "whatsapp_place",
+        "whatsapp_media"), "DISPATCH_VIEW: restricted refused 403"),
     # Job accounting (app/accounting/api.py, 2026-12-23): technician pay, so ADMIN only.
     **dict.fromkeys((
         "accounting_list", "accounting_get", "accounting_check", "accounting_set_facts",

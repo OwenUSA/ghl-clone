@@ -8692,3 +8692,26 @@ that did not equal the invoice. Built inside Owen AI (its runner, its readers), 
 - ADMIN only (it is what technicians earn). Off unless `ACCOUNTING_ENABLED=true`; jobs finished since
   `ACCOUNTING_SINCE` (2026-12-23) are read by themselves, `ACCOUNTING_DAILY_READS` (25) a day.
   #355, #722 and #753 are never touched. The Frontdoor portal is never used.
+
+## AMENDMENT (2026-12-23): WhatsApp groups - copied while WhatsApp Web is open, read only
+
+The crews, subcontractors and office talk in WhatsApp groups nobody else could search. The Chicago
+dispatch extension was the starting point; its reading half was not reused, because it read the page's
+HTML: no pictures, group ids made from the title, times off by the zone, messages dropped.
+
+**Decided (the user's answers):** it runs on the user's own WhatsApp, syncs only while WhatsApp Web is
+open, the user picks the groups, and it does NOT open groups by itself.
+
+- **It asks WhatsApp for nothing.** `whatsapp-extension/reader.js` reads what the page already holds in
+  memory: real ids, exact times, senders, files already downloaded. No click, scroll, open, older
+  history or download. So a file WhatsApp has not downloaded is "waiting" until somebody opens that
+  group. Changing this needs the user's yes: it raises the risk to the account.
+- **WhatsApp can rename what the reader uses.** Then the extension shows "!" and says it needs an update.
+- **A group nobody chose never leaves the browser**, and the server refuses it too. Photos allowed to be
+  seen once are skipped. ADMIN chooses; an office group is ADMIN-only until an admin changes it.
+- **The token** has only `whatsapp:write`: it can sync and cannot read one conversation.
+- **Jobs:** number, then phone, then address, then the message it replies to; only when ONE job fits.
+  "The same person wrote about #843 minutes ago" is a suggestion a person accepts, never a fact.
+- An edit replaces the text; a deletion in WhatsApp keeps the words and is marked.
+- Owen AI (`whatsapp_messages`, with pictures) reads every group; the Dispatch assistant (`whatsapp`)
+  never an ADMIN-only one. Nothing goes to Zuper or to WhatsApp, and nothing is queued.

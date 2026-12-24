@@ -19,6 +19,7 @@ import { DispatchPage } from './pages/DispatchPage'
 import { AccountingPage } from './pages/AccountingPage'
 import { CollectionsPage } from './pages/CollectionsPage'
 import { JobPhotosPage } from './pages/JobPhotosPage'
+import { WhatsappPage } from './pages/WhatsappPage'
 import { FollowupsPage } from './pages/FollowupsPage'
 import { OwenAiPage } from './pages/OwenAiPage'
 import { useOwenAiStatus } from './components/owenAi/useOwenAiStatus'
@@ -70,7 +71,7 @@ const VIEW_TITLES: Record<string, string> = {
   dashboard: 'Dashboard', conversations: 'Conversations', calendars: 'Calendars',
   contacts: 'Contacts', opportunities: 'Opportunities', reporting: 'Reporting',
   'ai-agents': 'AI Agents', dispatch: 'Dispatch', collections: 'Collections', accounting: 'Job accounting',
-  'job-photos': 'Job Photos', followups: 'Follow-ups', 'owen-ai': 'Owen AI', settings: 'Settings',
+  'job-photos': 'Job Photos', whatsapp: 'WhatsApp', followups: 'Follow-ups', 'owen-ai': 'Owen AI', settings: 'Settings',
 }
 
 export default function App() {
@@ -243,6 +244,9 @@ export default function App() {
       ) : view === 'job-photos' && canOpenAiAgents(user) ? (
         // Job Photos (2026-12-21, app/job_photos): the CompanyCam copy, by Workiz job.
         <JobPhotosPage user={user} />
+      ) : view === 'whatsapp' && canOpenAiAgents(user) ? (
+        // WhatsApp groups (2026-12-23, app/whatsapp): copied by the Chrome extension.
+        <WhatsappPage user={user} />
       ) : view === 'followups' && canOpenAiAgents(user) ? (
         // Follow-ups (2026-11-11, app/cadences): the Dispatch audience.
         <FollowupsPage user={user} focus={focusFor('followups')} />

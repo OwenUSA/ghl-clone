@@ -1205,3 +1205,17 @@ not proven, and an admin approves. **Nothing is written to Zuper.**
   the owner has not decided: `ask` instead.
 - "Load the jobs file" reads the office's .md: REAL customer data, never in the repo.
 - Tests: `test_accounting.py`, `test_accounting_evidence.py`; `python -m tests.browser_accounting`.
+
+## WhatsApp groups (2026-12-23)
+
+`backend/app/whatsapp/` (read `__init__.py` first), `whatsapp-extension/` and **WhatsApp** in the left
+menu. A Chrome extension copies the groups an ADMIN chose, only while WhatsApp Web is open.
+
+- **Read only, and it asks WhatsApp for nothing**: never add a click, open, older-history or download
+  call to `reader.js` without the user's yes. WhatsApp's names it relies on are all in that file.
+- Its token has the scope `whatsapp:write`: `/api/whatsapp/sync*` and nothing else.
+- Every read goes through `service.visible` (ADMIN-only groups, hidden boards). A guess about the job is
+  `suggested_job_uid`, never `job_uid`.
+- Files: `MEDIA_ROOT/whatsapp`, 25 MB, type decided by the bytes; the owen_ai container mounts it read-only.
+- `uv run python -m tests.browser_whatsapp` (from `backend/`) runs the real extension against a stand-in
+  WhatsApp page. Install steps: `whatsapp-extension/README.md`. See DECISIONS.md.

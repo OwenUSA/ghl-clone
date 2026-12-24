@@ -192,6 +192,10 @@ app.include_router(followups_api.router)
 from .job_photos import api as job_photos_api  # noqa: E402
 
 app.include_router(job_photos_api.router)
+# WhatsApp groups (2026-12-23, app/whatsapp): copied by the Chrome extension, read-only.
+from .whatsapp import api as whatsapp_api  # noqa: E402
+
+app.include_router(whatsapp_api.router)
 # Job accounting (2026-12-23, app/accounting): what each job's lines and technician pay should be,
 # with the proof. ADMIN only; writes nothing to Zuper.
 from .accounting import api as accounting_api  # noqa: E402

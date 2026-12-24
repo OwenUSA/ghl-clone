@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Dream Team CRM - WhatsApp groups",
+  "version": "1.0.0",
+  "description": "Copies the WhatsApp groups you choose into the CRM while WhatsApp Web is open. Reads only: it never sends, opens or clicks anything.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "alarms", "scripting"],
+  "host_permissions": [
+    "https://web.whatsapp.com/*",
+    "https://crm.dreamteamroofingfl.com/*",
+    "http://localhost:8000/*"
+  ],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "WhatsApp groups to CRM" }
+}

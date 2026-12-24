@@ -635,6 +635,13 @@ TOOLS = [
                            "name": {"type": "string"}, "text": {"type": "string"},
                            "days": {"type": "integer"}, "full": {"type": "boolean"}},
                         "additionalProperties": False}),
+    providers.ToolSpec("whatsapp", "Messages from the company's WhatsApp groups (crews, "
+                       "subcontractors, suppliers) by job number, words and/or group name, "
+                       "oldest first. Look here for what a technician or sub said about a job.",
+                       {"type": "object", "properties": {
+                           "job_number": {"type": "string"}, "text": {"type": "string"},
+                           "group": {"type": "string"}, "days": {"type": "integer"}},
+                        "additionalProperties": False}),
     providers.ToolSpec("activity_log", "Zuper's activity log: who moved, rescheduled, assigned, "
                        "noted or DELETED what, when, and from where (office, field app). For a "
                        "day (default today) or the last N hours; filter by job number, person "
@@ -887,6 +894,9 @@ def run_tool(db: Session, name: str, args: dict, now: datetime, hidden: set[str]
             db, now, hidden, phone=args.get("phone"), text=args.get("text"),
             name=args.get("name"), job_number=args.get("job_number"),
             days=args.get("days") or 14, full=bool(args.get("full"))), default=str)
+    if name == "whatsapp":
+        from ..whatsapp import service as whatsapp
+        return json.dumps(whatsapp.dispatch_tool(db, hidden, args), default=str)
     if name == "activity_log":
         return json.dumps(lookups.activity_log(
             db, now, hidden, day=args.get("day"), hours=args.get("hours"),
