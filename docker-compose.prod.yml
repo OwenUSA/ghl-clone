@@ -132,6 +132,8 @@ services:
     volumes:
       - owen_ai_home:/var/lib/owen-ai
       - owen_ai_pictures:/var/lib/owen-ai-pictures
+      # WhatsApp pictures (2026-12-23, app/whatsapp), for whatsapp_messages. Never written here.
+      - media:/var/lib/ghl-clone/media:ro
       # Frontdoor's login (2026-11-12, app/frontdoor): FRONTDOOR_USER / FRONTDOOR_PASSWORD in a
       # root-only file OUTSIDE the checkout. It must exist before `up`, or Docker makes a
       # directory there. Reading also needs FRONTDOOR_READ_ENABLED=true in .env.prod.

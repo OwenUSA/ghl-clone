@@ -43,6 +43,7 @@ from . import (
     review,
     routes,
     saved_reports,
+    whatsapp,
 )
 
 SERVER_NAME = "owen"
@@ -464,6 +465,8 @@ SPECS = SPECS + saved_reports.SPECS
 # CompanyCam's photos of the job (2026-11-12), the technician's marked copies included — read
 # through app/companycam.py, GET only.
 SPECS = SPECS + companycam_photos.SPECS
+# The WhatsApp groups an admin chose to save (2026-12-23, app/whatsapp): the CRM's copy, read only.
+SPECS = SPECS + whatsapp.SPECS
 # Proposal drafts (2026-11-09): stored PENDING in the CRM; Zuper is written only when the owner
 # approves one on the Proposals tab (proposals.approve), never by this tool.
 SPECS = SPECS + proposals.SPECS

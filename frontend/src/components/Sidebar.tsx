@@ -189,6 +189,8 @@ export function Sidebar({
         {canOpenAiAgents(user) && row('followups', 'Follow-ups', IconFollowups)}
         {/* Job Photos (2026-12-21): the CompanyCam copy on our server, by Workiz job. */}
         {canOpenAiAgents(user) && row('job-photos', 'Job Photos', IconJobPhotos)}
+        {/* WhatsApp (2026-12-23): the groups an admin chose to copy, by group and by job. */}
+        {canOpenAiAgents(user) && row('whatsapp', 'WhatsApp', IconChat)}
         {owenAi.visible && row('owen-ai', 'Owen AI', IconSparkle)}
 
         {/* Dimmed on a desktop to say "not in this product"; on a phone they are only two

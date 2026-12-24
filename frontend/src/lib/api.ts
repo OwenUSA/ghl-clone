@@ -3110,3 +3110,18 @@ export const jobPhotosList = (show: import('./jobPhotos').JobPhotosShow, q: stri
     { show, q, page: String(page) })}`)
 export const jobPhotosGet = (key: string) =>
   get<import('./jobPhotos').JobPhotosDetail>(`/api/job-photos/jobs/${encodeURIComponent(key)}`)
+
+// ---- WhatsApp groups (2026-12-23, app/whatsapp) ----------------------------------------
+export const whatsappGroups = () =>
+  get<{ items: import('./whatsapp').WhatsappGroup[]; is_admin: boolean }>('/api/whatsapp/groups')
+export const whatsappMessages = (f: import('./whatsapp').WhatsappFilter, before?: number) => {
+  const q = new URLSearchParams()
+  if (f.group != null) q.set('group_id', String(f.group))
+  if (f.job) q.set('job', f.job)
+  if (f.q) q.set('q', f.q)
+  if (f.unplaced) q.set('unplaced', 'true')
+  if (before) q.set('before', String(before))
+  return get<{ items: import('./whatsapp').WhatsappMessage[]; has_more: boolean }>(`/api/whatsapp/messages?${q}`)
+}
+export const whatsappPlace = (ids: number[], job_number: string | null) =>
+  send<{ placed: number; job: string | null }>('/api/whatsapp/messages/place', 'POST', { ids, job_number })

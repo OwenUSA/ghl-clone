@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WhatsApp groups to CRM</title>
+<style>
+  body { width: 380px; margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #101828; }
+  main { padding: 14px; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  p { margin: 0 0 10px; color: #667085; }
+  label { display: block; margin-bottom: 8px; }
+  input[type=text], input[type=password], input[type=search], select { box-sizing: border-box; width: 100%; height: 34px; padding: 0 8px; font: inherit; border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; }
+  button { height: 34px; padding: 0 12px; font: inherit; font-weight: 500; border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; cursor: pointer; }
+  button.main { background: #155eef; border-color: #155eef; color: #fff; }
+  #groups { max-height: 340px; overflow-y: auto; margin: 10px 0; border-top: 1px solid #eaecf0; }
+  .group { padding: 8px 0; border-bottom: 1px solid #eaecf0; }
+  .group label { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 500; }
+  .more { display: flex; gap: 8px; margin: 6px 0 0 24px; }
+  .small { font-size: 12px; color: #667085; margin: 4px 0 0 24px; }
+  .bad { color: #b42318; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>WhatsApp groups to CRM</h1>
+  <p id="status" role="status"></p>
+  <form id="connect" hidden>
+    <label>CRM address <input id="url" type="text" value="https://crm.dreamteamroofingfl.com"></label>
+    <label>CRM token <input id="token" type="password" autocomplete="off" required></label>
+    <button class="main">Connect</button>
+  </form>
+  <section id="list" hidden>
+    <input id="search" type="search" placeholder="Find a group" aria-label="Find a group">
+    <div id="groups"></div>
+    <button id="sync" class="main">Sync now</button>
+    <button id="disconnect">Disconnect</button>
+  </section>
+</main>
+<script type="module" src="popup.js"></script>
+</html>

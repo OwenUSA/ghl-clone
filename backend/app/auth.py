@@ -295,6 +295,10 @@ def _scope_allows(scopes: frozenset[str], method: str, path: str) -> bool:
     if ("events:write" in scopes and method == "POST"
             and path in EVENTS_WRITE_PATHS):
         return True
+    # The WhatsApp extension's token (2026-12-23): the sync surface, never a conversation.
+    if "whatsapp:write" in scopes and (
+            path == "/api/whatsapp/sync" or path.startswith("/api/whatsapp/sync/")):
+        return True
     if path.startswith(_ADMIN_PREFIXES):
         return "admin" in scopes
     if method in SAFE_METHODS:

@@ -3208,3 +3208,62 @@ class FollowupEvent(Base):
     who: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+# ---- WhatsApp groups (2026-12-23, app/whatsapp) ------------------------------------------
+
+class WhatsappGroup(Base):
+    """A WhatsApp group an ADMIN chose to save. A group nobody chose has no row, and its
+    messages never leave the browser."""
+    __tablename__ = "whatsapp_groups"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # WhatsApp's own id ("1203…@g.us"): renaming the group does not make a new one.
+    wa_id: Mapped[str] = mapped_column(String(120), unique=True)
+    name: Mapped[str] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(12))          # job | crew | office | supplier
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Seen by ADMINs only (an office group, unless an admin opens it to Dispatch).
+    private: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The one job of a `job` group.
+    job_uid: Mapped[str | None] = mapped_column(String(64))
+    created_by_id: Mapped[int | None] = mapped_column(Integer)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class WhatsappMessage(Base):
+    """One message of a saved group. Never erased by an edit or a deletion in WhatsApp: a
+    deleted message keeps its words and is marked."""
+    __tablename__ = "whatsapp_messages"
+    __table_args__ = (
+        UniqueConstraint("group_id", "wa_id", name="uq_whatsapp_messages_group_wa"),
+        Index("ix_whatsapp_messages_group_sent", "group_id", "sent_at"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("whatsapp_groups.id"))
+    wa_id: Mapped[str] = mapped_column(String(200))
+    sender_id: Mapped[str | None] = mapped_column(String(120))
+    sender_name: Mapped[str | None] = mapped_column(String(200))
+    sender_phone: Mapped[str | None] = mapped_column(String(20))
+    from_me: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    kind: Mapped[str] = mapped_column(String(20))          # text | image | video | audio | …
+    body: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    edited: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    quoted_wa_id: Mapped[str | None] = mapped_column(String(200))
+    # The Zuper job it is about, and why: group | number | phone | address | reply | person.
+    job_uid: Mapped[str | None] = mapped_column(String(64), index=True)
+    job_how: Mapped[str | None] = mapped_column(String(12))
+    # A guess a person must accept: the job the same sender wrote about minutes earlier.
+    suggested_job_uid: Mapped[str | None] = mapped_column(String(64))
+    # NULL = no file. waiting (WhatsApp has not downloaded it) | stored | refused.
+    media_state: Mapped[str | None] = mapped_column(String(10))
+    media_detail: Mapped[str | None] = mapped_column(String(200))
+    media_type: Mapped[str | None] = mapped_column(String(80))
+    media_name: Mapped[str | None] = mapped_column(String(200))
+    media_size: Mapped[int | None] = mapped_column(Integer)
+    media_sha: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now())
