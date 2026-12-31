@@ -11,7 +11,15 @@ import pytest
 from app.accounting import evidence, facts, rules, service, tools
 from app.auth import mint_api_token
 from app.main import app
-from app.models import DispatchJob, JobAccount, JobAccountInput, OwenAiMessage, Role, User
+from app.models import (
+    DispatchActivity,
+    DispatchJob,
+    JobAccount,
+    JobAccountInput,
+    OwenAiMessage,
+    Role,
+    User,
+)
 from app.owen_ai import agent, runner
 from app.owen_ai import tools as owen_tools
 from fastapi.testclient import TestClient
@@ -34,28 +42,16 @@ def pay(exp):
 # ------------------------------------------------------------------------------ the rules
 
 @pytest.mark.parametrize("number, f, ahs, want", [
-    ("863", job(repaired_by=["Quinton"], inspected_by=["Quinton"], inspected_on="2026-12-01",
-                repaired_on="2026-12-02", customer_amount=2375, option="GOOD", parts_cost=191.37),
-     True, {"Quinton": 1291.81}),
-    ("750", job(repaired_by=["Quinton"], customer_amount=2600, option="BEST", parts_cost=336.20),
-     True, {"Quinton": 1256.90}),
-    ("916", job(repaired_by=["Quinton"], ahs_authorized=1000, customer_amount=200, option="GOOD"),
-     True, {"Quinton": 350}),                          # under $1,575: parts do not matter
     ("882", job(repaired_by=["Marx"], inspected_by=["Antonio"], customer_amount=1850,
                 option="BETTER"), True, {"Marx": 350, "Antonio": 50}),
     ("836", job(situation="inspection_only", inspected_by=["Antonio"]), True, {"Antonio": 50}),
     ("924", job(situation="inspection_only", inspected_by=["Shawn"]), True, {"Shawn": 100}),
     ("Shawn inspects, Marx repairs", job(repaired_by=["Marx"], inspected_by=["Shawn"]), True,
      {"Marx": 350, "Shawn": 100}),
-    ("905", job(repaired_by=["Rodolfo"], inspected_by=["Shawn"], leaks_repaired=2,
-                customer_amount=1950, option="GOOD",
-                extras=[{"name": "Plywood Replacement", "amount": 1200}]), True,
-     {"Rodolfo": 700, "Shawn": 100}),
     ("two leaks", job(repaired_by=["Antonio"], inspected_by=["Antonio"], leaks_repaired=2), True,
      {"Antonio": 700}),
-    ("the owner's example", job(repaired_by=["Quinton"], ahs_authorized=1100, customer_amount=800,
-                                option="GOOD", parts_cost=100), True, {"Quinton": 462.50}),
-    ("737", job(repaired_by=["Santos"], days_worked=1), True, {"Santos": 300}),
+    ("Quinton inspects only", job(situation="inspection_only", inspected_by=["Quinton"]), True,
+     {"Quinton": 75}),
     ("a callback", job(situation="revisit", repaired_by=["Antonio"], ahs_authorized=None),
      True, {}),
 ])
@@ -66,13 +62,21 @@ def test_pay_is_what_was_really_paid(number, f, ahs, want):
 
 
 @pytest.mark.parametrize("f, ahs, fact", [
-    (job(repaired_by=["Quinton"], customer_amount=2375, option="GOOD"), True, "parts_cost"),
+    (job(repaired_by=["Quinton"], customer_amount=2375, option="GOOD", parts_cost=191.37), True,
+     "agreed_pay"),                                    # his repair share waits for the owner
     (job(repaired_by=["Quinton"], leaks_repaired=2), True, "agreed_pay"),
     (job(repaired_by=["Quinton"], customer_amount=1300, option="GOOD"), False, "agreed_pay"),
-    (job(repaired_by=["Quinton", "Santos"], days_worked=1), True, "agreed_pay"),
+    (job(repaired_by=["Quinton", "Santos"]), True, "agreed_pay"),
     (job(repaired_by=["Shawn"]), True, "agreed_pay"),
     (job(repaired_by=["Owen Sub"]), True, "agreed_pay"),
-    (job(repaired_by=["Santos"]), True, "days_worked"),
+    (job(repaired_by=["Santos"]), True, "repaired_on"),
+    (job(repaired_by=["Santos"], repaired_on="2026-12-22"), True, "jobs_that_day"),
+    (job(repaired_by=["Rodolfo"], repaired_on="2026-12-22", plywood_leaks=0), True,
+     "jobs_that_day"),
+    (job(repaired_by=["Rodolfo"]), True, "plywood_leaks"),
+    (job(repaired_by=["Rodolfo"], plywood_leaks=2), True, "plywood_leaks"),     # 2 of 1 leak
+    (job(repaired_by=["Antonio"], quinton_visits=1), True, "quinton_upsell"),
+    (job(repaired_by=["Antonio"], quinton_upsell=900, parts_cost=100), True, "agreed_pay"),
     (job(repaired_by=["Antonio"], leaks_repaired=None), True, "leaks_repaired"),
     (job(repaired_by=["Antonio"], ahs_authorized=None), True, "ahs_authorized"),
     (job(repaired_by=["Antonio"], customer_amount=500), True, "option"),
@@ -81,6 +85,77 @@ def test_pay_is_what_was_really_paid(number, f, ahs, want):
 ])
 def test_what_the_rules_do_not_settle_is_a_question(f, ahs, fact):
     assert fact in [q["fact"] for q in rules.expected(f, ahs=ahs).questions]
+
+
+# ------------------------------------------- the owner's pay rules of 2026-12-27..31 (real jobs)
+
+def day(tech, d, *numbers):
+    return {(tech, d): list(numbers)}
+
+
+def test_921_rodolfo_plywood_and_gas_alone_that_day_antonio_inspected():
+    f = job(inspected_by=["Antonio"], repaired_by=["Rodolfo"], repaired_on="2026-12-22",
+            plywood_leaks=1, customer_amount=2800, option="BEST", parts_cost=200,
+            quinton_upsell=2800)
+    exp = rules.expected(f, ahs=True, day_jobs=day("Rodolfo", "2026-12-22", "921"))
+    assert pay(exp)["Antonio"] == 50 and pay(exp)["Rodolfo"] == 600          # 350 + 200 + 50
+    # Quinton sold the $2,800 upsell; his share waits for the owner's confirmed rule.
+    assert "Quinton" not in pay(exp)
+    assert [q["fact"] for q in exp.questions] == ["agreed_pay"]
+    # No visit is stated, so no $75; a stated visit is paid.
+    exp = rules.expected({**f, "quinton_visits": 1}, ahs=True,
+                         day_jobs=day("Rodolfo", "2026-12-22", "921"))
+    assert pay(exp)["Quinton"] == 75
+
+
+def test_887_rodolfo_shares_his_gas_with_the_days_other_job_quinton_visited():
+    f = job(inspected_by=["Shawn"], repaired_by=["Rodolfo"], repaired_on="2026-12-23",
+            plywood_leaks=1, customer_amount=2200, option="GOOD", parts_cost=250,
+            quinton_visits=1, quinton_upsell={"before": 570, "after": 2200})
+    exp = rules.expected(f, ahs=True, day_jobs=day("Rodolfo", "2026-12-23", "887", "900"))
+    assert pay(exp) == {"Shawn": 100, "Rodolfo": 575, "Quinton": 75}       # 350 + 200 + 25 gas
+    assert rules.upsell(f["quinton_upsell"]) == 1630
+    assert [q["fact"] for q in exp.questions] == ["agreed_pay"]            # his $1,630 share
+    agreed = {**f, "agreed_pay": [{"technician": "Quinton", "amount": 765}]}
+    exp = rules.expected(agreed, ahs=True, day_jobs=day("Rodolfo", "2026-12-23", "887", "900"))
+    assert exp.questions == [] and pay(exp)["Quinton"] == 765
+
+
+def test_768_santos_and_his_driver_romero_split_the_day_over_three_jobs():
+    f = job(inspected_by=["Antonio"], repaired_by=["Santos"], repaired_on="2026-12-22",
+            customer_amount=580, option="GOOD", parts_cost=238, quinton_upsell=580)
+    exp = rules.expected(f, ahs=True,
+                         day_jobs=day("Santos", "2026-12-22", "755", "768", "935"))
+    got = pay(exp)
+    assert (got["Antonio"], got["Santos"], got["Romero"]) == (50, 100, 133.33)   # rounded down
+    assert [q["fact"] for q in exp.questions] == ["agreed_pay"]            # Quinton's share
+    # Romero has no Zuper user: never a commission to add there, so the job can match.
+    lines = [{"code": "AHS-LEAK-REPAIR", "name": "AHS - Leak Repair", "qty": 1, "price": 1125},
+             {"code": "DTR-CUSTOM-GOOD", "name": "GOOD - Leak Repair", "qty": 1, "price": 580}]
+    paid = [{"technician": "Antonio B", "amount": 50}, {"technician": "Santos Tech", "amount": 100}]
+    exp = rules.expected({**f, "quinton_upsell": 0}, ahs=True,
+                         day_jobs=day("Santos", "2026-12-22", "755", "768", "935"))
+    assert exp.questions == [] and pay(exp)["Romero"] == 133.33
+    assert rules.differences(exp, lines, paid) == []
+    assert "Romero" in rules.NO_ZUPER_USER
+
+
+def test_934_quintons_upsell_visit_that_sold_nothing_is_75():
+    f = job(inspected_by=["Antonio"], repaired_by=["Antonio"], quinton_visits=1,
+            quinton_upsell=0)
+    exp = rules.expected(f, ahs=True)
+    assert exp.questions == [] and pay(exp) == {"Antonio": 350, "Quinton": 75}
+    diffs = rules.differences(exp, [], [{"technician": "Antonio B", "amount": 350},
+                                        {"technician": "Quinton Sub", "amount": 75}])
+    assert [d for d in diffs if "commission" in d["kind"]] == []
+
+
+def test_a_person_can_count_the_days_jobs_and_santos_inspecting_also_pays_romero():
+    f = job(situation="inspection_only", inspected_by=["Santos"], inspected_on="2026-12-22",
+            jobs_that_day=[{"technician": "Santos", "jobs": 2}])
+    exp = rules.expected(f, ahs=True)
+    assert exp.questions == [] and pay(exp) == {"Santos": 150, "Romero": 200}
+    assert rules.day_rate_needs(f) == {("Santos", "2026-12-22")}
 
 
 def test_agreed_pay_beats_the_rule_and_owen_earns_no_commission():
@@ -131,11 +206,13 @@ def test_only_a_real_quote_holding_the_amount_or_name_proves_a_fact():
         "customer_amount": {"value": 785, "quote": "accept the GOOD one for $875", "source": "t"},
         "parts_cost": {"value": 90, "quote": "parts were $90", "source": "call"},
         "inspected_by": {"value": ["Marx"], "quote": "Antonio repaired 1 leak", "source": "note"},
-        "days_worked": {"value": 1, "quote": "", "source": "picture 4"},
+        "plywood_leaks": {"value": 1, "quote": "", "source": "picture 4"},
+        "jobs_that_day": {"value": [{"technician": "Antonio", "jobs": 1}], "quote": "x"},
     }, EVIDENCE)
     assert {k for k, f in got.items() if f["proof"] == "quote"} == {"repaired_by", "ahs_authorized"}
     assert {q["fact"] for q in asked} == {"customer_amount", "parts_cost", "inspected_by",
-                                          "days_worked"}
+                                          "plywood_leaks"}
+    assert "jobs_that_day" not in got                   # code counts it, never Owen AI
     assert set(facts.values(got, {})) == {"repaired_by", "ahs_authorized"}      # the rest unused
     assert facts.values(got, {"parts_cost": {"value": 80.0}})["parts_cost"] == 80.0
 
@@ -264,16 +341,68 @@ def test_a_rejection_is_read_next_time_and_a_silent_turn_is_an_error(db, world):
     assert a.error == "no answer" and a.facts is not None              # the last read is kept
 
 
-def test_santos_two_jobs_on_one_day_is_a_question(db, world):
-    f = {"situation": "repaired", "repaired_by": ["Santos"], "repaired_on": "2026-12-22",
-         "inspected_by": ["Owen"], "days_worked": 1, "ahs_authorized": 1000, "customer_amount": 0}
-    b = JobAccount(job_uid="uid-901", job_number="901", board="AHS Simple Flow")
-    db.add(b)
+def assign(db, uid, number, name, at, visit, status="Job Completed"):
+    db.add(DispatchActivity(activity_uid="a-%s-%s" % (uid, name), job_uid=uid, at=at,
+                            user_name="Marian", message="assigned %s from Subs to job X" % name))
+    db.add(DispatchJob(job_uid=uid, job_number=number, board="AHS Simple Flow", status=status,
+                       scheduled_start=visit, assigned=[name]))
+
+
+def test_the_days_jobs_are_counted_from_zupers_assignments(db, world):
+    """#768: Santos repaired it on Dec 22 with #755 and #935; #940 he was also assigned to, but
+    its visit was another day."""
+    morning = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)           # 7 AM New York
+    for uid, number, visit in (("uid-900", "900", morning), ("u755", "755", morning),
+                               ("u935", "935", morning),
+                               ("u940", "940", morning + timedelta(days=3))):
+        assign(db, uid, number, "Santos Tech", morning - timedelta(days=5), visit)
     db.commit()
-    service.set_facts(db, world["a"], f, 1)
-    assert world["a"].state == "ready"
-    service.set_facts(db, b, f, 1)
-    assert b.state == "question" and "#900" in b.questions[0]["text"]
+    assert service.jobs_on_day(db, "Santos", "2026-12-22", "uid-900", "900") == [
+        "755", "900", "935"]
+    # Before he was assigned to this job, the log does not reach it: never a guess.
+    assert service.jobs_on_day(db, "Santos", "2026-12-10", "uid-900", "900") is None
+    a = world["a"]
+    a.zuper = {**world["zuper"], "commissions": [
+        {"technician": "Santos Tech", "amount": 100}, {"technician": "Owen", "amount": 0}]}
+    service.set_facts(db, a, {"situation": "repaired", "repaired_by": ["Santos"],
+                              "repaired_on": "2026-12-22", "inspected_by": ["Owen"],
+                              "ahs_authorized": 1125, "customer_amount": 0}, 1)
+    assert a.questions == []
+    assert pay(rules.Expected(commissions=a.expected["commissions"])) == {
+        "Santos": 100, "Romero": 133.33}
+    assert [d for d in a.differences if "commission" in d["kind"]] == []    # never "Add Romero"
+
+
+def test_a_day_that_cannot_be_counted_is_a_question(db, world):
+    morning = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
+    assign(db, "uid-900", "900", "Rodolfo Sub", morning, morning)
+    db.add(DispatchActivity(activity_uid="a-x", job_uid="u-unknown", at=morning,
+                            message="assigned Rodolfo Sub from Repairs to job Y"))
+    db.commit()
+    # Assigned to another job that day whose visit day nobody knows: never guessed.
+    assert service.jobs_on_day(db, "Rodolfo", "2026-12-23", "uid-900", "900") is None
+    a = world["a"]
+    service.set_facts(db, a, {"situation": "repaired", "repaired_by": ["Rodolfo"],
+                              "repaired_on": "2026-12-23", "inspected_by": ["Shawn"],
+                              "plywood_leaks": 1, "leaks_repaired": 1,
+                              "ahs_authorized": 1125, "customer_amount": 0}, 1)
+    assert a.state == "question" and [q["fact"] for q in a.questions] == ["jobs_that_day"]
+    service.set_facts(db, a, {"jobs_that_day": [{"technician": "Rodolfo", "jobs": 2}]}, 1)
+    assert a.questions == []
+    assert pay(rules.Expected(commissions=a.expected["commissions"])) == {
+        "Rodolfo": 575, "Shawn": 100}
+
+
+def test_921_quintons_open_share_is_never_called_wrong_in_zuper(db, world):
+    """Production said "Remove Quinton commission $1,300" on #921: his pay is open, not wrong."""
+    a = world["a"]
+    a.zuper = {**world["zuper"], "commissions": [{"technician": "Quinton Sub", "amount": 1300}]}
+    service.set_facts(db, a, {"situation": "repaired", "repaired_by": ["Antonio"],
+                              "inspected_by": ["Antonio"], "leaks_repaired": 1,
+                              "ahs_authorized": 1125, "customer_amount": 0,
+                              "quinton_upsell": 2800, "parts_cost": 200}, 1)
+    assert a.state == "question"
+    assert not [d for d in a.differences if "Quinton" in d["text"]]
 
 
 # ------------------------------------------------------------------------------ the live pass
@@ -448,7 +577,31 @@ def test_an_extra_is_its_own_line_and_matches_zupers_by_name(db, world):
     assert "customer_amount" in {q["fact"] for q in read(db, world["a"]).questions}  # $975 billed
 
 
-def test_extras_count_in_quintons_total():
-    f = job(repaired_by=["Quinton"], customer_amount=700, option="GOOD", parts_cost=50,
-            extras=[{"name": "Plywood", "amount": 100}])
-    assert pay(rules.expected(f, ahs=True)) == {"Quinton": 500}        # 350 + (1925-1575-50)/2
+def test_quinton_repairing_is_a_question_until_the_owner_confirms_his_share():
+    """The $350 base + half over $1,575 rule is replaced (2026-12-31); no number until confirmed."""
+    f = job(repaired_by=["Quinton"], inspected_by=["Quinton"], inspected_on="2026-12-01",
+            repaired_on="2026-12-02", customer_amount=2375, option="GOOD", parts_cost=191.37)
+    exp = rules.expected(f, ahs=True)
+    assert [q["fact"] for q in exp.questions] == ["agreed_pay"]
+    assert pay(exp) == {"Quinton": 75}                       # the inspection on another day
+    assert not any(rules.QUINTON_SHARE_CONFIRMED.values())
+
+
+def test_the_new_facts_are_checked():
+    text = "[note] Rodolfo replaced plywood on 1 leak\n[text] Quinton: I was at $570, now $2,200"
+    got, asked = facts.check({
+        "plywood_leaks": {"value": 1, "quote": "Rodolfo replaced plywood on 1 leak"},
+        "quinton_upsell": {"value": {"before": 570, "after": 2200},
+                           "quote": "I was at $570, now $2,200"},
+        "quinton_visits": {"value": 1, "quote": "replaced plywood on 1 leak"},   # no Quinton
+    }, text)
+    assert got["plywood_leaks"]["proof"] == got["quinton_upsell"]["proof"] == "quote"
+    assert [q["fact"] for q in asked] == ["quinton_visits"]
+    assert facts.shown("quinton_upsell", got["quinton_upsell"]["value"]).startswith("$1,630")
+    got, _ = facts.check({"quinton_upsell": {"value": 1630, "quote": "I was at $570, now $2,200"}},
+                         text)
+    assert got["quinton_upsell"]["proof"] == "none"         # Owen AI never subtracts
+    with pytest.raises(facts.Bad):
+        facts.clean("quinton_upsell", {"before": 900, "after": 500})
+    with pytest.raises(facts.Bad):
+        facts.clean("jobs_that_day", [{"technician": "Santos", "jobs": 0}])

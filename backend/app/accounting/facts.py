@@ -18,9 +18,15 @@ LABELS = {
     "leaks_repaired": "Leaks repaired", "ahs_authorized": "AHS authorized",
     "option": "Option accepted", "customer_amount": "Customer pays for the option",
     "extras": "Extras the customer pays", "parts_cost": "Parts cost",
-    "days_worked": "Days worked (Santos)", "agreed_pay": "Pay agreed for this job",
+    "plywood_leaks": "Leaks where plywood was replaced",
+    "quinton_visits": "Visits Quinton made", "quinton_upsell": "Upsell Quinton sold",
+    "jobs_that_day": "Jobs worked that day (pay by the day)",
+    "agreed_pay": "Pay agreed for this job",
 }
 MONEY = {"ahs_authorized", "customer_amount", "parts_cost"}
+COUNTS = {"plywood_leaks": (0, 50), "quinton_visits": (0, 10)}
+# Counted by code from Zuper's assignments (service.jobs_on_day); only a person may set it.
+PERSON_ONLY = {"jobs_that_day"}
 PEOPLE = {"inspected_by", "repaired_by"}
 DATES = {"inspected_on", "repaired_on"}
 MIN_QUOTE = 6                          # letters and digits
@@ -63,6 +69,16 @@ def clean(name: str, value: Any) -> Any:
         if n is None or n != int(n) or not 1 <= n <= 50:
             raise Bad("leaks repaired must be a whole number, 1 or more")
         return int(n)
+    if name in COUNTS:
+        low, high = COUNTS[name]
+        n = rules.money(value)
+        if n is None or n != int(n) or not low <= n <= high:
+            raise Bad("%s must be a whole number, %d or more" % (LABELS[name], low))
+        return int(n)
+    if name == "jobs_that_day":
+        return _day_counts(value)
+    if name == "quinton_upsell":
+        return _upsell(value)
     if name == "agreed_pay":
         return _agreed(value)
     if name == "extras":
@@ -82,6 +98,32 @@ def _agreed(value: Any) -> list[dict]:
         if amount is None or amount < 0 or not rules.tech(a.get("technician")):
             raise Bad("agreed pay needs a technician and an amount")
         out.append({"technician": rules.tech(a["technician"]), "amount": float(amount)})
+    return out
+
+
+def _upsell(value: Any) -> float | dict:
+    """The upsell itself, or what the customer was to pay before Quinton's sale and after it
+    ({"before", "after"}): code does the subtraction (rules.upsell)."""
+    if isinstance(value, dict):
+        before, after = rules.money(value.get("before")), rules.money(value.get("after"))
+        if before is None or after is None or before < 0 or after < before:
+            raise Bad("the upsell is {before, after}, after at least before")
+        return {"before": float(before), "after": float(after)}
+    n = rules.money(value)
+    if n is None or n < 0:
+        raise Bad("%s must be a number, 0 or more" % LABELS["quinton_upsell"])
+    return float(n)
+
+
+def _day_counts(value: Any) -> list[dict]:
+    if not isinstance(value, list):
+        raise Bad("jobs that day is a list of {technician, jobs}")
+    out = []
+    for x in value:
+        n = rules.money(x.get("jobs")) if isinstance(x, dict) else None
+        if n is None or n != int(n) or not 1 <= n <= 20 or not rules.tech(x.get("technician")):
+            raise Bad("jobs that day needs a technician and a whole number of jobs, 1 or more")
+        out.append({"technician": rules.tech(x["technician"]), "jobs": int(n)})
     return out
 
 
@@ -150,6 +192,14 @@ def problem(name: str, value: Any, quote: str, evidence_squashed: str) -> str | 
     if name == "extras" and not all(squash(x["name"]) in q and _has_amount(quote, x["amount"])
                                     for x in value):
         return "the name and amount are not both in the quote"
+    if name == "quinton_upsell" and not all(
+            not v or _has_amount(quote, v)
+            for v in (value.values() if isinstance(value, dict) else [value])):
+        return "the amount is not in the quote"
+    if name == "quinton_visits" and value and "quinton" not in quote.casefold():
+        return "Quinton's name is not in the quote"
+    if name == "plywood_leaks" and value and "plywood" not in quote.casefold():
+        return "plywood is not in the quote"
     if name == "agreed_pay" and not all(
             a["technician"].casefold() in quote.casefold() and _has_amount(quote, a["amount"])
             for a in value):
@@ -171,6 +221,8 @@ def check(stated: dict, evidence: str) -> tuple[dict, list[dict]]:
         if clean(k, raw.get("value")) and not problem(k, None, str(raw.get("quote") or ""), pool):
             days[k] = clean(k, raw.get("value"))
     for name, raw in stated.items():
+        if name in PERSON_ONLY:
+            continue                    # code counts it; Owen AI's word is never used for it
         raw = raw if isinstance(raw, dict) else {"value": raw}
         value = clean(name, raw.get("value"))
         if value is None:
@@ -206,6 +258,15 @@ def shown(name: str, value: Any) -> str:
     if name == "agreed_pay":
         return ", ".join("%s %s" % (a["technician"], rules.usd(rules.money(a["amount"])))
                          for a in value)
+    if name == "quinton_upsell" and isinstance(value, dict):
+        return "%s (from %s to %s)" % (rules.usd(rules.upsell(value)),
+                                       rules.usd(rules.money(value["before"])),
+                                       rules.usd(rules.money(value["after"])))
+    if name == "quinton_upsell":
+        return rules.usd(rules.money(value))
+    if name == "jobs_that_day":
+        return ", ".join("%s %d job%s" % (x["technician"], x["jobs"], "" if x["jobs"] == 1 else "s")
+                         for x in value)
     return str(value)
 
 

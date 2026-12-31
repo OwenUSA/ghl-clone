@@ -1,5 +1,11 @@
-"""The owner's line-item and commission rules (handoff, 2026-12-23). PURE: facts in, what the job
-should have out. Anything the rules do not settle is a question, never a number.
+"""The owner's line-item and commission rules (handoff, 2026-12-23; pay rules amended 2026-12-31).
+PURE: facts in, what the job should have out. Anything the rules do not settle is a question, never
+a number.
+
+Pay by the day (Rodolfo's gas, Santos's and Romero's day rate) is split evenly over every job the
+technician worked that day. How many that was is not a fact Owen AI states: the service counts it
+from Zuper's assignments (`service.jobs_on_day`) and passes it in as `day_jobs`; a person can set
+it.
 
 A fact here is a plain value (`facts.values`). Money is Decimal, to the cent, rounded DOWN: job
 #863 was paid $866.81 for an upsell of $866.815.
@@ -12,7 +18,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
-VERSION = "2026-12-23.2"               # part of a job's fingerprint: new rules re-check every job
+VERSION = "2026-12-31.1"               # part of a job's fingerprint: new rules re-check every job
 
 SITUATIONS = {
     "in_progress": "Not finished yet",
@@ -36,9 +42,27 @@ EXCLUDED = {"355", "722", "753"}
 PER_LEAK = {"Antonio": Decimal(350), "Marx": Decimal(350), "Rodolfo": Decimal(350)}
 INSPECTED_ONLY = {"Antonio": Decimal(50), "Marx": Decimal(50), "Quinton": Decimal(75),
                   "Shawn": Decimal(100)}
-QUINTON_BASE = Decimal(350)
-QUINTON_THRESHOLD = Decimal(1575)
-SANTOS_DAY = Decimal(300)
+# Quinton (owner, 2026-12-31): $75 for every visit where he goes and does NOT repair (an
+# inspection, or a visit he comes back from), and a share of what he adds:
+#   repairs himself:  50% x (job total - what AHS covered - what we had sold without him - parts)
+#   only sells, another tech does the work:
+#                     50% x (extra work he sold - the repairing tech's commission - parts)
+# Two details are still with the owner (does the repair case keep any base; which part of the
+# other tech's commission is deducted), so both shares are QUESTIONS until the rule is confirmed:
+# flip the case in QUINTON_SHARE_CONFIRMED and adjust `_quinton_share`'s deductions. The old
+# $350 base + half over $1,575 rule is gone.
+QUINTON_VISIT = Decimal(75)
+QUINTON_SHARE = Decimal("0.5")
+QUINTON_SHARE_CONFIRMED = {"repaired": False, "sold": False}
+RODOLFO_PLYWOOD = Decimal(200)         # per leak where he replaced plywood, on top of PER_LEAK
+RODOLFO_GAS_DAY = Decimal(50)          # per day he works, split over that day's jobs
+SANTOS_DAY = Decimal(300)              # split over that day's jobs
+ROMERO_DAY = Decimal(400)              # Santos's driver: with Santos on every job, split the same
+DAY_PAY = {"Santos": SANTOS_DAY, "Romero": ROMERO_DAY, "Rodolfo": RODOLFO_GAS_DAY}
+DAY_COUNTED = ("Rodolfo", "Santos")    # whose jobs per day are counted (Romero follows Santos)
+# Paid by these rules but with no Zuper user, so Zuper can never hold their commission: shown in
+# the expected pay, never a difference to enter in Zuper (or the job could never match).
+NO_ZUPER_USER = {"Romero"}
 NO_COMMISSION = {"Owen", "Luis", "Marian"}
 
 
@@ -54,6 +78,15 @@ def money(value: Any) -> Decimal | None:
 
 def usd(value: Decimal) -> str:
     return f"${value:,.2f}".removesuffix(".00")
+
+
+def upsell(value: Any) -> Decimal | None:
+    """Quinton's upsell: the amount itself, or {"before", "after"} what the customer was to pay
+    before his sale and after it."""
+    if isinstance(value, dict):
+        before, after = money(value.get("before")), money(value.get("after"))
+        return None if before is None or after is None else after - before
+    return money(value)
 
 
 def tech(name: Any) -> str:
@@ -87,9 +120,12 @@ class Expected:
             self.commissions.append({"technician": technician, "amount": float(amount), "why": why})
 
 
-def expected(f: dict, *, ahs: bool, settled: Iterable[str] = ()) -> Expected:
+def expected(f: dict, *, ahs: bool, settled: Iterable[str] = (),
+             day_jobs: dict[tuple[str, str], list[str] | None] | None = None) -> Expected:
     """What the job should have. `ahs`: an AHS job (else Retail). `settled`: facts a person set,
-    so a $0 they confirmed is not asked again."""
+    so a $0 they confirmed is not asked again. `day_jobs`: (technician, day) -> the job numbers
+    he worked that day, this one included, or None when they could not be counted
+    (`day_rate_needs` says which pairs are wanted)."""
     out = Expected()
     situation = f.get("situation")
     if situation not in SITUATIONS:
@@ -105,7 +141,7 @@ def expected(f: dict, *, ahs: bool, settled: Iterable[str] = ()) -> Expected:
                                  "or the same job coming back?")
         return out
     _lines(out, f, situation, ahs, set(settled))
-    _commissions(out, f, situation, ahs)
+    _commissions(out, f, situation, ahs, day_jobs or {})
     return out
 
 
@@ -142,9 +178,15 @@ def _lines(out: Expected, f: dict, situation: str, ahs: bool, settled: set[str])
                                    "right?")
 
 
-def _commissions(out: Expected, f: dict, situation: str, ahs: bool) -> None:
+def _people(f: dict, situation: str) -> tuple[list[str], list[str]]:
     inspectors = _names(f.get("inspected_by"))
     repairers = _names(f.get("repaired_by")) if situation == "repaired" else []
+    return inspectors, repairers
+
+
+def _commissions(out: Expected, f: dict, situation: str, ahs: bool,
+                 day_jobs: dict[tuple[str, str], list[str] | None]) -> None:
+    inspectors, repairers = _people(f, situation)
     agreed = {tech(a.get("technician")): money(a.get("amount"))
               for a in f.get("agreed_pay") or [] if isinstance(a, dict)}
     if situation == "repaired" and not repairers:
@@ -155,24 +197,94 @@ def _commissions(out: Expected, f: dict, situation: str, ahs: bool) -> None:
         out.ask("agreed_pay", "%s repaired this job together. How much does each one get?"
                 % " and ".join(repairers))
         return
-    for name in dict.fromkeys(repairers + inspectors):
+    names = list(dict.fromkeys(repairers + inspectors))
+    # Quinton can be on a job he neither inspected nor repaired: an upsell visit, or a sale.
+    if "Quinton" not in names and _quinton_involved(f):
+        names.append("Quinton")
+    for name in names:
         if name in agreed and agreed[name] is not None:
             out.pay(name, agreed[name], "agreed for this job")
         elif name not in NO_COMMISSION:
-            _pay_one(out, f, name, name in repairers, name in inspectors, ahs)
+            _pay_one(out, f, name, name in repairers, name in inspectors, ahs, day_jobs)
+    # Romero drives Santos and goes with him to every job: paid whenever Santos worked it.
+    if "Santos" in names and "Romero" not in names:
+        if "Romero" in agreed and agreed["Romero"] is not None:
+            out.pay("Romero", agreed["Romero"], "agreed for this job")
+        else:
+            _day_pay(out, f, "Romero", "Santos", repairers, inspectors, day_jobs)
 
 
-def _pay_one(out: Expected, f: dict, name: str, repaired: bool, inspected: bool, ahs: bool) -> None:
+def _quinton_involved(f: dict) -> bool:
+    return f.get("quinton_upsell") is not None or bool(f.get("quinton_visits"))
+
+
+def work_days(f: dict, name: str) -> list[str | None]:
+    """The days `name` worked on this job: the day of each visit he is named on (None when that
+    day is not known)."""
+    situation = f.get("situation")
+    inspectors, repairers = _people(f, situation or "")
+    days = []
+    if name in repairers:
+        days.append(f.get("repaired_on"))
+    if name in inspectors:
+        days.append(f.get("inspected_on"))
+    return list(dict.fromkeys(days))
+
+
+def day_rate_needs(f: dict) -> set[tuple[str, str]]:
+    """(technician, day) pairs whose job count the day pay needs, for the service to count."""
+    if f.get("situation") not in ("repaired", "inspection_only"):
+        return set()
+    return {(n, d) for n in DAY_COUNTED for d in work_days(f, n) if d}
+
+
+def _jobs_that_day(f: dict, name: str, day: str,
+                   day_jobs: dict[tuple[str, str], list[str] | None]) -> tuple[int, str] | None:
+    """(how many jobs, how it is known), a person's count first."""
+    for x in f.get("jobs_that_day") or []:
+        if isinstance(x, dict) and tech(x.get("technician")) == name and x.get("jobs"):
+            return int(x["jobs"]), "a person's count"
+    found = day_jobs.get((name, day))
+    if found:
+        return len(found), ", ".join("#%s" % n for n in found)
+    return None
+
+
+def _day_pay(out: Expected, f: dict, name: str, counted: str, repairers: list[str],
+             inspectors: list[str], day_jobs: dict[tuple[str, str], list[str] | None]) -> None:
+    """DAY_PAY[name] for each day `counted` worked on this job, split evenly over every job
+    `counted` worked that day (rounded down to the cent)."""
+    rate = DAY_PAY[name]
+    days = work_days(f, counted)
+    if not days or None in days:
+        fact = "repaired_on" if counted in repairers and not f.get("repaired_on") \
+            else "inspected_on"
+        out.ask(fact, "On which day did %s work on this job? Pay by the day is split over "
+                      "the jobs of that day." % counted)
+        return
+    for day in days:
+        n = _jobs_that_day(f, counted, day, day_jobs)
+        if n is None:
+            out.ask("jobs_that_day", "How many jobs did %s work on %s, this one included? "
+                                     "Zuper's assignments do not show it, and pay by the day "
+                                     "is split over them." % (counted, day))
+            continue
+        count, how = n
+        what = {"Rodolfo": "gas", "Romero": "Santos's driver"}.get(name, "day rate")
+        out.pay(name, money(rate / count), "%s %s on %s split over %d job%s (%s)%s" % (
+            what, usd(rate), day, count, "" if count == 1 else "s", how,
+            "; no Zuper user, paid outside Zuper" if name in NO_ZUPER_USER else ""))
+
+
+def _pay_one(out: Expected, f: dict, name: str, repaired: bool, inspected: bool, ahs: bool,
+             day_jobs: dict[tuple[str, str], list[str] | None]) -> None:
     if name == "Quinton":
         _quinton(out, f, repaired, inspected, ahs)
     elif name == "Santos":
-        days = money(f.get("days_worked"))
-        if days is None or days <= 0:
-            out.ask("days_worked", "How many days did Santos work on this job? He earns %s a day."
-                    % usd(SANTOS_DAY))
-        else:
-            out.pay(name, SANTOS_DAY * days, "%s day%s at %s" % (
-                days.normalize(), "" if days == 1 else "s", usd(SANTOS_DAY)))
+        _day_pay(out, f, "Santos", "Santos", ["Santos"] if repaired else [],
+                 ["Santos"] if inspected else [], day_jobs)
+    elif repaired and name == "Rodolfo":
+        _rodolfo(out, f, inspected, day_jobs)
     elif repaired and name in PER_LEAK:
         n = _leaks(out, f)
         if n:
@@ -183,6 +295,29 @@ def _pay_one(out: Expected, f: dict, name: str, repaired: bool, inspected: bool,
     else:
         out.ask("agreed_pay", "There is no pay rule for %s %s. How much was agreed?" % (
             name, "repairing" if repaired else "inspecting"))
+
+
+def _rodolfo(out: Expected, f: dict, inspected: bool,
+             day_jobs: dict[tuple[str, str], list[str] | None]) -> None:
+    """$350 per leak, $200 more per leak where he replaced plywood, $50 gas a day (2026-12-31)."""
+    n = _leaks(out, f)
+    if n:
+        out.pay("Rodolfo", PER_LEAK["Rodolfo"] * n, "%d leak%s repaired at %s" % (
+            n, "" if n == 1 else "s", usd(PER_LEAK["Rodolfo"])))
+        ply = f.get("plywood_leaks")
+        if isinstance(ply, bool) or not isinstance(ply, int) or ply < 0:
+            out.ask("plywood_leaks", "On how many of the leaks did Rodolfo replace plywood? He "
+                                     "gets %s more for each. Enter 0 if none."
+                    % usd(RODOLFO_PLYWOOD))
+        elif ply > n:
+            out.ask("plywood_leaks", "Plywood was replaced on %d leaks, but only %d leak%s "
+                                     "repaired. Which is right?" % (ply, n,
+                                                                    " was" if n == 1 else "s were"))
+        elif ply:
+            out.pay("Rodolfo", RODOLFO_PLYWOOD * ply, "plywood replaced on %d leak%s at %s" % (
+                ply, "" if ply == 1 else "s", usd(RODOLFO_PLYWOOD)))
+    _day_pay(out, f, "Rodolfo", "Rodolfo", ["Rodolfo"], ["Rodolfo"] if inspected else [],
+             day_jobs)
 
 
 def customer_total(f: dict) -> Decimal | None:
@@ -208,35 +343,59 @@ def _quinton(out: Expected, f: dict, repaired: bool, inspected: bool, ahs: bool)
                               "he got "
                               "half after parts. What is his total here?")
         return
+    _quinton_visits(out, f, repaired, inspected)
     if repaired:
-        n = _leaks(out, f)
-        covered, customer = money(f.get("ahs_authorized")), customer_total(f)
-        if n is None or covered is None or customer is None:
-            return                                          # the missing fact is already asked
-        if n > 1:
-            out.ask("agreed_pay", "Quinton repaired %d leaks. Is his %s base paid once or per "
-                                  "leak, "
-                                  "and what is his total?" % (n, usd(QUINTON_BASE)))
-            return
-        over = covered + customer - QUINTON_THRESHOLD
-        out.pay("Quinton", QUINTON_BASE, "repair base")
-        if over > 0:
-            parts = money(f.get("parts_cost"))
-            if parts is None:
-                out.ask("parts_cost", "How much did the parts cost? Quinton keeps half of what is "
-                                      "left over %s after parts." % usd(QUINTON_THRESHOLD))
-            else:
-                out.pay("Quinton", money((over - parts) / 2), "half of (%s - %s - %s parts)" % (
-                    usd(covered + customer), usd(QUINTON_THRESHOLD), usd(parts)))
-    if inspected:
-        if not repaired:
-            out.pay("Quinton", INSPECTED_ONLY["Quinton"], "inspection only")
+        _quinton_share(out, f, "repaired")
+    elif f.get("situation") == "repaired":
+        sold = upsell(f.get("quinton_upsell"))
+        if sold is None or sold < 0:
+            out.ask("quinton_upsell", "How much extra work did Quinton sell on this job? He gets "
+                                      "a share of it. Enter 0 if he sold nothing.")
+        elif sold > 0:
+            _quinton_share(out, f, "sold")
+
+
+def _quinton_visits(out: Expected, f: dict, repaired: bool, inspected: bool) -> None:
+    """$75 for every visit where he went and did not repair. A visit nobody states is not paid."""
+    visits = f.get("quinton_visits")
+    if not isinstance(visits, int) or isinstance(visits, bool):
+        visits = None
+    if repaired:
+        # His inspection is a visit of its own only on another day than the repair.
+        if visits is not None or not inspected:
+            pass
         elif not f.get("inspected_on") or not f.get("repaired_on"):
             out.ask("inspected_on" if not f.get("inspected_on") else "repaired_on",
-                    "Did Quinton inspect and repair on different days? He gets %s more if so."
-                    % usd(INSPECTED_ONLY["Quinton"]))
-        elif f["inspected_on"] != f["repaired_on"]:
-            out.pay("Quinton", INSPECTED_ONLY["Quinton"], "inspection on another day")
+                    "Did Quinton inspect and repair on different days? He gets %s for a visit "
+                    "where he does not repair." % usd(QUINTON_VISIT))
+            return
+        else:
+            visits = int(f["inspected_on"] != f["repaired_on"])
+    elif visits is None:
+        visits = 1 if inspected else 0
+    elif inspected and visits < 1:
+        out.ask("quinton_visits", "Quinton inspected this job, but his visits are given as 0. "
+                                  "How many times did he go?")
+        return
+    if visits:
+        out.pay("Quinton", QUINTON_VISIT * visits, "%d visit%s without repairing at %s" % (
+            visits, "" if visits == 1 else "s", usd(QUINTON_VISIT)))
+
+
+def _quinton_share(out: Expected, f: dict, case: str) -> None:
+    """Quinton's share of what he added: QUINTON_SHARE x (added - each deduction). The deductions
+    are named one by one so the owner's answer changes one line, not the arithmetic."""
+    if not QUINTON_SHARE_CONFIRMED[case]:
+        out.ask("agreed_pay", {
+            "repaired": "Quinton repaired this job. His rule is changing to half, after parts, "
+                        "of what he added (the job total less what AHS covered and what was "
+                        "sold without him) and is being confirmed with the owner. What is his "
+                        "total here?",
+            "sold": "Quinton sold extra work that another technician did. His share (half of "
+                    "what he sold less the repairing technician's commission and parts) is "
+                    "being confirmed with the owner. What is his total here?"}[case])
+        return
+    raise NotImplementedError("set the %s deductions when the owner confirms the rule" % case)
 
 
 def _names(value: Any) -> list[str]:
@@ -289,6 +448,8 @@ def differences(exp: Expected, lines: list[dict], commissions: list[dict]) -> li
         n = tech(c.get("technician"))
         paid[n] = paid.get(n, Decimal(0)) + (money(c.get("amount")) or Decimal(0))
     for n in sorted(set(owed) | set(paid)):
+        if n in NO_ZUPER_USER:
+            continue                    # no Zuper user: never a commission to enter there
         a, b = owed.get(n, Decimal(0)), paid.get(n, Decimal(0))
         if a == b:
             continue
