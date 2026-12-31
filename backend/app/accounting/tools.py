@@ -110,7 +110,11 @@ SPECS = (
                  "type": "object", "properties": {"name": _TEXT, "amount": _NUMBER},
                  "required": ["name", "amount"]}}),
              "parts_cost": _fact("parts_cost", _NUMBER),
-             "days_worked": _fact("days_worked", _NUMBER),
+             "plywood_leaks": _fact("plywood_leaks", {"type": "integer"}),
+             "quinton_visits": _fact("quinton_visits", {"type": "integer"}),
+             "quinton_upsell": _fact("quinton_upsell", {"anyOf": [_NUMBER, {
+                 "type": "object", "properties": {"before": _NUMBER, "after": _NUMBER},
+                 "required": ["before", "after"]}]}),
              "agreed_pay": _fact("agreed_pay", {"type": "array", "items": {
                  "type": "object", "properties": {"technician": _TEXT, "amount": _NUMBER},
                  "required": ["technician", "amount"]}})}},

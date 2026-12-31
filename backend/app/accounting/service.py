@@ -8,14 +8,15 @@ import json
 import logging
 import os
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models import (
+    DispatchActivity,
     DispatchJob,
     JobAccount,
     JobAccountEvent,
@@ -42,8 +43,9 @@ RECHECK_AFTER = timedelta(hours=1)
 RECHECK_MAX = 15                        # jobs compared with Zuper again in one pass
 LINE_FACTS = {None, "situation", "ahs_authorized", "customer_amount", "option", "extras"}
 PAY_FACTS = {None, "situation", "ahs_authorized", "customer_amount", "extras",
-             "inspected_by", "repaired_by",
-             "leaks_repaired", "parts_cost", "days_worked", "agreed_pay"}
+             "inspected_by", "repaired_by", "inspected_on", "repaired_on",
+             "leaks_repaired", "parts_cost", "plywood_leaks", "quinton_visits", "quinton_upsell",
+             "jobs_that_day", "agreed_pay"}
 SETTLED = ("question", "ready", "approved", "matches")
 PROMPT = ("Accounting read of job #{number} (job_uid {uid}). Follow the job-accounting skill: read "
           "every page of accounting_evidence, look at the loaded pictures, then call "
@@ -116,7 +118,9 @@ def decide(db: Session, a: JobAccount) -> None:
         return
     z, person = a.zuper or {}, a.person_facts or {}
     f = facts.values(a.facts or {}, person)
-    exp = rules.expected(f, ahs=evidence.is_ahs(a.board), settled=person)
+    day_jobs = {(n, d): jobs_on_day(db, n, d, a.job_uid, a.job_number)
+                for n, d in rules.day_rate_needs(f)}
+    exp = rules.expected(f, ahs=evidence.is_ahs(a.board), settled=person, day_jobs=day_jobs)
     asked = [q for q in a.proof_questions or [] if q["fact"] not in person]
     named = {q["fact"] for q in asked}
     questions = asked + [q for q in exp.questions if q["fact"] not in named]
@@ -171,18 +175,58 @@ def _cross_checks(db: Session, a: JobAccount, f: dict, person: dict, z: dict) ->
         out.append({"fact": "situation", "text": "Zuper marks this job as a revisit, but it "
                                                  "reads as "
                                                  "a job of its own. Which is it?"})
-    if "agreed_pay" not in person and "Santos" in (f.get("repaired_by") or []) \
-            and f.get("repaired_on"):
-        for o in db.scalars(select(JobAccount).where(JobAccount.id != a.id)):
-            g = facts.values(o.facts or {}, o.person_facts or {})
-            if "Santos" in (g.get("repaired_by") or []) \
-                    and g.get("repaired_on") == f["repaired_on"]:
-                out.append({"fact": "agreed_pay", "text": (
-                    "Santos also worked on #%s that day, and he earns %s a day. How much of "
-                    "it goes "
-                    "on this job?" % (o.job_number, rules.usd(rules.SANTOS_DAY)))})
-                break
     return out
+
+
+def jobs_on_day(db: Session, technician: str, day: str, job_uid: str, number: str | None
+                ) -> list[str] | None:
+    """The job numbers `technician` worked on `day` (New York), this job included, for pay that is
+    split by the day (2026-12-31). From the same evidence that tells who went on a visit's day:
+    Zuper's assignment log (`evidence.assignments`, `facts.on_the_job`), plus a job whose visit is
+    booked that day with him on it.
+
+    None — so a person is asked — whenever it cannot be told: this job is not in that day's
+    evidence (the log may not reach it), or another job he was assigned to that day has no known
+    visit day, or it was cancelled. Being assigned to a job alone is not a visit that day: a job
+    counts only when its visit is booked that day."""
+    try:
+        d = date.fromisoformat(day)
+    except ValueError:
+        return None
+    end = datetime(d.year, d.month, d.day, tzinfo=NY) + timedelta(days=1)
+    logs: dict[str, list[tuple[datetime, str]]] = {}
+    for uid, at, message in db.execute(select(
+            DispatchActivity.job_uid, DispatchActivity.at, DispatchActivity.message).where(
+            DispatchActivity.job_uid.is_not(None),
+            or_(DispatchActivity.message.like("assigned %"),
+                DispatchActivity.message.like("unassigned %")))):
+        if at is not None and _aware(at) < end:
+            logs.setdefault(uid, []).append((_aware(at), message or ""))
+    assigned = {uid for uid, log in logs.items() if technician in facts.on_the_job(
+        "\n".join(evidence.assignments(sorted(log, key=lambda x: x[0]))), day)}
+    jobs = {j.job_uid: j for j in db.scalars(select(DispatchJob))}
+
+    def visit_day(j: DispatchJob) -> date | None:
+        s = j.scheduled_start
+        return _aware(s).astimezone(NY).date() if s else None
+
+    booked = {uid for uid, j in jobs.items() if visit_day(j) == d and technician in
+              {rules.tech(n) for n in (j.assigned or [j.technician])}}
+    if job_uid not in assigned | booked:
+        return None
+    counted = {job_uid} | booked
+    for uid in assigned - counted:
+        j = jobs.get(uid)
+        if j is None or visit_day(j) is None:
+            return None                         # assigned that day, visit day unknown
+        if visit_day(j) == d:
+            counted.add(uid)
+    for uid in counted - {job_uid}:
+        if "cancel" in (jobs[uid].status or "").lower():
+            return None                         # booked that day, but did it happen?
+    names = {uid: (number if uid == job_uid else None) or (
+        jobs[uid].job_number if uid in jobs else None) or uid[:8] for uid in counted}
+    return sorted(names.values(), key=lambda n: (len(n), n))
 
 
 def approval_hash(a: JobAccount) -> str:
