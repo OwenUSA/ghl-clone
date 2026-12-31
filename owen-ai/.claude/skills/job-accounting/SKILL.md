@@ -56,7 +56,7 @@ paid from this: a fact left out is asked to a person, a wrong fact pays someone 
   his inspection, an upsell visit to a job someone else inspected, a visit he came back from. A
   visit where he did the repair does not count. The quote must name Quinton. Leave it out when
   nothing says he went (a sale by phone is not a visit).
-- **quinton_upsell** — when Quinton sold extra work that another technician did: the EXTRA amount the
+- **quinton_upsell** — when Quinton sold extra work (another technician did it, OR he repaired the job himself): the EXTRA amount the
   customer agreed to pay because of his sale, in the customer's or Quinton's own words. When the
   words give what the customer was to pay BEFORE his sale and AFTER it ("I was at $570, now it is
   $2,200"), save `{"before": 570, "after": 2200}` with a quote holding both amounts: code does the
@@ -64,6 +64,9 @@ paid from this: a fact left out is asked to a person, a wrong fact pays someone 
   visited and sold nothing. Never the whole job total unless the customer paid nothing before his
   sale. If the before and after amounts are in different messages, leave it out and name both in
   the summary.
+  When Quinton repaired the job himself, it is what he added: the job total less what AHS covered
+  and less what was sold without him (e.g. NCC agreed before his visit). He gets a $350 base plus
+  half of it after parts — code does that.
 - Pay by the day (Rodolfo's gas, Santos and his driver Romero) is split over every job that
   technician worked that day. You do NOT count those jobs: code counts them from Zuper's
   assignments. Just save the visit's day (`repaired_on` / `inspected_on`) with its proof.

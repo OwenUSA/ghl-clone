@@ -63,7 +63,7 @@ def test_pay_is_what_was_really_paid(number, f, ahs, want):
 
 @pytest.mark.parametrize("f, ahs, fact", [
     (job(repaired_by=["Quinton"], customer_amount=2375, option="GOOD", parts_cost=191.37), True,
-     "agreed_pay"),                                    # his repair share waits for the owner
+     "quinton_upsell"),                                # what he added must be stated
     (job(repaired_by=["Quinton"], leaks_repaired=2), True, "agreed_pay"),
     (job(repaired_by=["Quinton"], customer_amount=1300, option="GOOD"), False, "agreed_pay"),
     (job(repaired_by=["Quinton", "Santos"]), True, "agreed_pay"),
@@ -577,14 +577,20 @@ def test_an_extra_is_its_own_line_and_matches_zupers_by_name(db, world):
     assert "customer_amount" in {q["fact"] for q in read(db, world["a"]).questions}  # $975 billed
 
 
-def test_quinton_repairing_is_a_question_until_the_owner_confirms_his_share():
-    """The $350 base + half over $1,575 rule is replaced (2026-12-31); no number until confirmed."""
+def test_quinton_repairing_gets_the_base_plus_half_of_what_he_added_after_parts():
+    """Owner, 2026-12-31: $350 base for the leak repair + 50% of what he added, after parts;
+    plus $75 for an inspection on another day."""
     f = job(repaired_by=["Quinton"], inspected_by=["Quinton"], inspected_on="2026-12-01",
-            repaired_on="2026-12-02", customer_amount=2375, option="GOOD", parts_cost=191.37)
+            repaired_on="2026-12-02", customer_amount=2375, option="GOOD",
+            quinton_upsell=2375, parts_cost=191.37)
     exp = rules.expected(f, ahs=True)
-    assert [q["fact"] for q in exp.questions] == ["agreed_pay"]
-    assert pay(exp) == {"Quinton": 75}                       # the inspection on another day
-    assert not any(rules.QUINTON_SHARE_CONFIRMED.values())
+    assert exp.questions == []
+    assert pay(exp) == {"Quinton": 75 + 350 + 1091.81}       # (2,375 - 191.37) / 2, rounded down
+    no_upsell = rules.expected({**f, "quinton_upsell": 0, "parts_cost": None}, ahs=True)
+    assert no_upsell.questions == [] and pay(no_upsell) == {"Quinton": 425}
+    assert [q["fact"] for q in rules.expected({**f, "parts_cost": None}, ahs=True).questions] \
+        == ["parts_cost"]
+    assert rules.QUINTON_SHARE_CONFIRMED == {"repaired": True, "sold": False}
 
 
 def test_the_new_facts_are_checked():

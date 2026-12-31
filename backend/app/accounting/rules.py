@@ -47,13 +47,14 @@ INSPECTED_ONLY = {"Antonio": Decimal(50), "Marx": Decimal(50), "Quinton": Decima
 #   repairs himself:  50% x (job total - what AHS covered - what we had sold without him - parts)
 #   only sells, another tech does the work:
 #                     50% x (extra work he sold - the repairing tech's commission - parts)
-# Two details are still with the owner (does the repair case keep any base; which part of the
-# other tech's commission is deducted), so both shares are QUESTIONS until the rule is confirmed:
-# flip the case in QUINTON_SHARE_CONFIRMED and adjust `_quinton_share`'s deductions. The old
-# $350 base + half over $1,575 rule is gone.
+# Repairs himself (owner, 2026-12-31): a $350 base for the leak repair PLUS the share, where
+# "what he added" is the quinton_upsell fact (the job total less AHS and what was sold without
+# him). Still with the owner: which part of the other tech's commission is deducted when he only
+# sells, so that case stays a QUESTION until confirmed. The old half-over-$1,575 rule is gone.
 QUINTON_VISIT = Decimal(75)
 QUINTON_SHARE = Decimal("0.5")
-QUINTON_SHARE_CONFIRMED = {"repaired": False, "sold": False}
+QUINTON_SHARE_CONFIRMED = {"repaired": True, "sold": False}
+QUINTON_BASE = Decimal(350)            # for the leak repair, when he repairs himself
 RODOLFO_PLYWOOD = Decimal(200)         # per leak where he replaced plywood, on top of PER_LEAK
 RODOLFO_GAS_DAY = Decimal(50)          # per day he works, split over that day's jobs
 SANTOS_DAY = Decimal(300)              # split over that day's jobs
@@ -395,7 +396,31 @@ def _quinton_share(out: Expected, f: dict, case: str) -> None:
                     "what he sold less the repairing technician's commission and parts) is "
                     "being confirmed with the owner. What is his total here?"}[case])
         return
-    raise NotImplementedError("set the %s deductions when the owner confirms the rule" % case)
+    if case != "repaired":
+        raise NotImplementedError("set the %s deductions when the owner confirms the rule" % case)
+    n = _leaks(out, f)
+    if n is None:
+        return                                              # the missing fact is already asked
+    if n > 1:
+        out.ask("agreed_pay", "Quinton repaired %d leaks. Is his %s base paid once or per leak, "
+                              "and what is his total?" % (n, usd(QUINTON_BASE)))
+        return
+    added = upsell(f.get("quinton_upsell"))
+    if added is None or added < 0:
+        out.ask("quinton_upsell", "How much did Quinton add on this job (the job total less what "
+                                  "AHS covered and what was sold without him)? Enter 0 if "
+                                  "nothing.")
+        return
+    out.pay("Quinton", QUINTON_BASE, "repair base")
+    if added == 0:
+        return
+    parts = money(f.get("parts_cost"))
+    if parts is None:
+        out.ask("parts_cost", "How much did the parts cost? Quinton keeps half of what he added "
+                              "after parts.")
+        return
+    share = money(max(added - parts, Decimal(0)) * QUINTON_SHARE)
+    out.pay("Quinton", share, "half of (%s added - %s parts)" % (usd(added), usd(parts)))
 
 
 def _names(value: Any) -> list[str]:
